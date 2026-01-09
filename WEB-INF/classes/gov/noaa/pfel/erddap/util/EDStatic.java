@@ -35,7 +35,6 @@ import gov.noaa.pfel.coastwatch.sgt.SgtMap;
 import gov.noaa.pfel.coastwatch.sgt.SgtUtil;
 import gov.noaa.pfel.coastwatch.util.FileVisitorDNLS;
 import gov.noaa.pfel.coastwatch.util.HtmlWidgets;
-import gov.noaa.pfel.coastwatch.util.RegexFilenameFilter;
 import gov.noaa.pfel.coastwatch.util.SSR;
 import gov.noaa.pfel.coastwatch.util.Tally;
 import gov.noaa.pfel.erddap.Erddap;
@@ -60,7 +59,6 @@ import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.PrintStream;
@@ -71,6 +69,9 @@ import java.lang.ref.Cleaner;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.text.MessageFormat;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -203,7 +204,7 @@ public class EDStatic {
    * anything following it. A request to http.../erddap/version will return just the number (as
    * text). A request to http.../erddap/version_string will return the full string.
    */
-  public static final Semver erddapVersion = new Semver("2.29.0-alpha");
+  public static final Semver erddapVersion = new Semver("2.29.0");
 
   /** This identifies the dods server/version that this mimics. */
   public static final String dapVersion = "DAP/2.0";
@@ -751,37 +752,6 @@ public class EDStatic {
                 config.bigParentDirectory + "subscriptionsV1.txt",
                 48, // maxHoursPending,
                 preferredErddapUrl); // prefer https url
-      }
-
-      // ???if logoImgTag is needed, convert to method logoImgTag(loggedInAs)
-      // logoImgTag = "      <img src=\"" + imageDirUrl(loggedInAs, language) + lowResLogoImageFile
-      // + "\" " +
-      //    "alt=\"logo\" title=\"logo\">\n";
-
-      // copy all <contentDirectory>images/ (and subdirectories) files to imageDir (and
-      // subdirectories)
-      String tFiles[] =
-          RegexFilenameFilter.recursiveFullNameList(
-              config.contentDirectory + "images/", ".+", false);
-      for (String file : tFiles) {
-        int tpo = file.indexOf("/images/");
-        if (tpo < 0) tpo = file.indexOf("\\images\\");
-        if (tpo < 0) {
-          String2.log("'/images/' not found in images/ file: " + file);
-          continue;
-        }
-        String tName = file.substring(tpo + 8);
-        if (verbose) String2.log("  copying images/ file: " + tName);
-        File2.copy(config.contentDirectory + "images/" + tName, config.imageDir + tName);
-      }
-      // copy all <contentDirectory>cptfiles/ files to cptfiles
-      tFiles =
-          RegexFilenameFilter.list(
-              config.contentDirectory + "cptfiles/", ".+\\.cpt"); // not recursive
-      for (String tFile : tFiles) {
-        if (verbose) String2.log("  copying cptfiles/ file: " + tFile);
-        File2.copy(
-            config.contentDirectory + "cptfiles/" + tFile, config.fullPaletteDirectory + tFile);
       }
 
       // try to create an nc4 file
@@ -1460,8 +1430,10 @@ public class EDStatic {
         // open a new file
         emailLogFile =
             File2.getBufferedWriterUtf8(
-                new FileOutputStream(
-                    config.fullLogsDirectory + "emailLog" + date + ".txt", true)); // true=append
+                Files.newOutputStream(
+                    Paths.get(config.fullLogsDirectory + "emailLog" + date + ".txt"),
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND));
       }
 
       // write the email to the log
@@ -2770,7 +2742,12 @@ public class EDStatic {
       if (isTouchThreadRunning()) return;
 
       // touchThread isn't running
-      // always start a new touchThread
+      // are there touches?
+      if (config.touchThreadOnlyWhenItems) {
+        int nPending = touchList.size() - nextTouch.get();
+        if (nPending <= 0) return; // no need to start
+      }
+
       touchThread = new TouchThread(nextTouch.get());
       runningThreads.put(touchThread.getName(), touchThread);
       String2.log(

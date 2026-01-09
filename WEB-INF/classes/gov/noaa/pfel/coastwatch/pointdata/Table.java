@@ -62,10 +62,7 @@ import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.Reader;
 import java.io.StringReader;
@@ -73,6 +70,9 @@ import java.io.StringWriter;
 import java.io.Writer;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.sql.BatchUpdateException;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
@@ -2697,6 +2697,7 @@ public class Table {
       boolean missingItemNoted = false;
       StringBuilder warnings = new StringBuilder();
       ArrayList<String> items = new ArrayList<>(16);
+      StringBuilder separatedWord = new StringBuilder();
       while (true) {
         oneLine = null;
         if (nextLinesCache < linesCacheSize) {
@@ -2723,7 +2724,11 @@ public class Table {
           // break the lines into items
           if (colSeparator == ',') {
             StringArray.arrayListFromCSV(
-                oneLine, ",", true, true,
+                separatedWord,
+                oneLine,
+                ',',
+                true,
+                true,
                 items); // trim=true keep=true   //does handle "'d phrases, but leaves them quoted
           } else if (colSeparator == ' ') {
             StringArray.wordsAndQuotedPhrases(oneLine, items); // items are trim'd
@@ -3306,8 +3311,7 @@ public class Table {
         String2.isRemote(fullName)
             ? SSR.getBufferedUrlReader(fullName)
             : // handles AWS S3.  It assumes UTF-8.
-            new BufferedReader(
-                new InputStreamReader(new FileInputStream(fullName), StandardCharsets.UTF_8))) {
+            Files.newBufferedReader(Paths.get(fullName), StandardCharsets.UTF_8)) {
       lowReadNccsv(fullName, readData, bufferedReader);
     }
   }
@@ -4666,7 +4670,7 @@ public class Table {
     int randomInt = Math2.random(Integer.MAX_VALUE);
 
     BufferedOutputStream bos =
-        new BufferedOutputStream(new FileOutputStream(fullFileName + randomInt));
+        new BufferedOutputStream(Files.newOutputStream(Paths.get(fullFileName + randomInt)));
 
     try {
       // saveAsHtml(outputStream, ...)
@@ -4780,7 +4784,8 @@ public class Table {
 
     // close the document
     writer.write(postTableHtml);
-    writer.write("""
+    writer.write(
+        """
             </body>
             </html>
             """);
@@ -9607,7 +9612,8 @@ public class Table {
     //  very low level:
     // https://stackoverflow.com/questions/5810164/how-can-i-write-a-wav-file-from-byte-array-in-java
     DataOutputStream dos =
-        new DataOutputStream(new BufferedOutputStream(new FileOutputStream(fullInName)));
+        new DataOutputStream(
+            new BufferedOutputStream(Files.newOutputStream(Paths.get(fullInName))));
     try {
       for (int row = 0; row < nRow; row++)
         for (int col = 0; col < nCol; col++) pa[col].writeDos(dos, row);
@@ -12540,7 +12546,8 @@ public class Table {
     int randomInt = Math2.random(Integer.MAX_VALUE);
 
     // write to dataOutputStream
-    BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(fullName + randomInt));
+    BufferedOutputStream bos =
+        new BufferedOutputStream(Files.newOutputStream(Paths.get(fullName + randomInt)));
 
     try {
       saveAsMatlab(bos, varName); // it calls modifyToBeVariableNameSafe
@@ -14095,7 +14102,8 @@ public class Table {
     int randomInt = Math2.random(Integer.MAX_VALUE);
 
     // open the file (before 'try'); if it fails, no temp file to delete
-    OutputStream os = new BufferedOutputStream(new FileOutputStream(fullFileName + randomInt));
+    OutputStream os =
+        new BufferedOutputStream(Files.newOutputStream(Paths.get(fullFileName + randomInt)));
 
     try {
       saveAsTabbedASCII(os, charset);
@@ -14154,7 +14162,8 @@ public class Table {
     int randomInt = Math2.random(Integer.MAX_VALUE);
 
     // open the file (before 'try'); if it fails, no temp file to delete
-    OutputStream os = new BufferedOutputStream(new FileOutputStream(fullFileName + randomInt));
+    OutputStream os =
+        new BufferedOutputStream(Files.newOutputStream(Paths.get(fullFileName + randomInt)));
 
     try {
       saveAsCsvASCII(os);
@@ -14283,7 +14292,7 @@ public class Table {
    * @throws Exception (no error if there is no data)
    */
   public void saveAsJson(String fileName, int timeColumn, boolean writeUnits) throws Exception {
-    try (OutputStream fos = new BufferedOutputStream(new FileOutputStream(fileName))) {
+    try (OutputStream fos = new BufferedOutputStream(Files.newOutputStream(Paths.get(fileName)))) {
       saveAsJson(fos, timeColumn, writeUnits);
     }
   }
@@ -14455,7 +14464,7 @@ public class Table {
     ArrayList<String> cUnits = null;
     PrimitiveArray pas[] = null;
     boolean endFound = false;
-
+    StringBuilder separatedWord = new StringBuilder();
     // {
     //  "table": {
     //    "columnNames": ["longitude", "latitude", "time", "sea_surface_temperature"],
@@ -14487,7 +14496,12 @@ public class Table {
                 errorInMethod + "columnNames line should have ended with '],'.\nline=" + line);
           cNames = new ArrayList<>();
           StringArray.arrayListFromCSV(
-              line.substring(16, line.length() - 2), ",", true, true, cNames); // trim, keepNothing
+              separatedWord,
+              line.substring(16, line.length() - 2),
+              ',',
+              true,
+              true,
+              cNames); // trim, keepNothing
 
         } else if (line.startsWith("\"columnTypes\": [")) {
           if (!line.endsWith("],"))
@@ -14495,7 +14509,12 @@ public class Table {
                 errorInMethod + "columnTypes line should have ended with '],'.\nline=" + line);
           cTypes = new ArrayList<>();
           StringArray.arrayListFromCSV(
-              line.substring(16, line.length() - 2), ",", true, true, cTypes); // trim, keepNothing
+              separatedWord,
+              line.substring(16, line.length() - 2),
+              ',',
+              true,
+              true,
+              cTypes); // trim, keepNothing
 
         } else if (line.startsWith("\"columnUnits\": [")) {
           if (!line.endsWith("],"))
@@ -14503,7 +14522,12 @@ public class Table {
                 errorInMethod + "columnUnits line should have ended with '],'.\nline=" + line);
           cUnits = new ArrayList<>();
           StringArray.arrayListFromCSV(
-              line.substring(16, line.length() - 2), ",", true, true, cUnits); // trim, keepNothing
+              separatedWord,
+              line.substring(16, line.length() - 2),
+              ',',
+              true,
+              true,
+              cUnits); // trim, keepNothing
           for (int i = 0; i < cUnits.size(); i++)
             if ("null".equals(cUnits.get(i))) cUnits.set(i, null);
 
@@ -14578,7 +14602,12 @@ public class Table {
             }
 
             StringArray.arrayListFromCSV(
-                line, ",", true, true, sal); // trim, keepNothing    This accepts json CSV strings.
+                separatedWord,
+                line,
+                ',',
+                true,
+                true,
+                sal); // trim, keepNothing    This accepts json CSV strings.
             if (sal.size() != nCol)
               throw new IOException(
                   errorInMethod
@@ -14691,7 +14720,7 @@ public class Table {
    * end with ] and have same number of columns as the first line. This doesn't simplify the columns
    * at all. null values appear as empty strings.
    *
-   * @param reader This is usually a BufferedReader. This method doesn't close the reader.
+   * @param reader This method doesn't close the reader.
    * @param fullFileName This is just used for error messages.
    * @param colNames If null, all columns will be loaded. If not null, only these columns will be
    *     loaded (if found) and the returned table will be in this order.
@@ -14704,23 +14733,26 @@ public class Table {
    * @throws Exception if serious trouble
    */
   public void readJsonlCSV(
-      Reader reader, String fullFileName, StringArray colNames, String[] colTypes, boolean simplify)
+      BufferedReader reader,
+      String fullFileName,
+      StringArray colNames,
+      String[] colTypes,
+      boolean simplify)
       throws Exception {
     clear();
-    StringBuilder sb = new StringBuilder();
     long time = System.currentTimeMillis();
+
+    // A reasonable default capacity to avoid frequent array resizing
+    final int INITIAL_CAPACITY = 1024;
 
     // read the column names
     // This doesn't just JsonTokener because it resolves to different data types,
-    //  but I don't need that and don't want that (for one variable,
-    //  one line might have an int and the next a long).
+    // but I don't need that and don't want that (for one variable,
+    // one line might have an int and the next a long).
     int line = 1;
-    int ch = reader.read();
-    while (ch != '\n' && ch != -1) {
-      sb.append((char) ch);
-      ch = reader.read();
-    }
-    String s = sb.toString();
+    String s = reader.readLine();
+    if (s == null) return; // No data at all
+
     StringArray sa = StringArray.simpleFromJsonArray(s);
     int nc = sa.size();
     PrimitiveArray pas[] = new PrimitiveArray[nc];
@@ -14731,15 +14763,15 @@ public class Table {
       tColName = tColName.equals("null") ? "" : String2.fromJson(tColName);
       PrimitiveArray pa = null;
       if (colNames == null) {
-        pa = new StringArray();
+        pa = new StringArray(INITIAL_CAPACITY, false);
       } else {
         int which = colNames.indexOf(tColName);
         if (which >= 0) {
           if (colTypes == null) {
-            pa = new StringArray();
+            pa = new StringArray(INITIAL_CAPACITY, false);
           } else {
             PAType tPAType = PAType.fromCohortString(colTypes[which]); // it handles boolean
-            pa = PrimitiveArray.factory(tPAType, 8, false);
+            pa = PrimitiveArray.factory(tPAType, INITIAL_CAPACITY, false); //
             fromJsonString[c] = tPAType == PAType.STRING || tPAType == PAType.CHAR;
             isBoolean[c] = "boolean".equals(colTypes[which]);
           }
@@ -14750,21 +14782,16 @@ public class Table {
         addColumn(tColName, pa);
       }
     }
-    if (ch == -1) // eof
-    return;
 
     // read rows of data
     StringBuilder warnings = new StringBuilder();
     while (true) {
       line++;
-      sb.setLength(0);
-      ch = reader.read();
-      while (ch != '\n' && ch != -1) {
-        sb.append((char) ch);
-        ch = reader.read();
-      }
-      s = sb.toString().trim();
-      if (ch == -1 && s.length() == 0) break; // eof
+      s = reader.readLine();
+      if (s == null) break; // eof
+      s = s.trim();
+      if (s.length() == 0) continue; // skip blank lines
+
       try {
         sa = StringArray.simpleFromJsonArray(s); // throws SimpleException
         if (sa.size() == nc) {
@@ -14790,10 +14817,8 @@ public class Table {
                   + "). [e]\n");
         }
       } catch (Exception e) {
-        warnings.append("  line #" + line + ": " + e.getMessage() + "\n");
+        warnings.append(" line #" + line + ": " + e.getMessage() + "\n");
       }
-      if (ch == -1) // eof
-      break;
     }
 
     if (warnings.length() > 0)
@@ -14883,7 +14908,10 @@ public class Table {
     try {
       bw =
           File2.getBufferedWriterUtf8(
-              new FileOutputStream(fullFileName + (append ? "" : randomInt), append));
+              Files.newOutputStream(
+                  Paths.get(fullFileName + (append ? "" : randomInt)),
+                  StandardOpenOption.CREATE,
+                  append ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING));
 
       // write the col names
       int nc = nColumns();
@@ -15801,10 +15829,10 @@ public class Table {
                   // viewer = HtmlWidgets.htmlAudioControl(encodedFileName);
                   HtmlWidgets.cssTooltipAudio(questionMarkImageUrl, "?", imgStyle, fileName);
 
-                // } else if (iconAlt.equals("IMG") && localDir != null) {
-                //    //this system has to open the local file to get the image's size
-                //    viewer = HtmlWidgets.imageInTooltip(localDir + fileName,
-                //        encodedFileName, questionMarkImageUrl);
+              // } else if (iconAlt.equals("IMG") && localDir != null) {
+              //    //this system has to open the local file to get the image's size
+              //    viewer = HtmlWidgets.imageInTooltip(localDir + fileName,
+              //        encodedFileName, questionMarkImageUrl);
 
               case "IMG" ->
                   // this system doesn't need to know the size ahead of time

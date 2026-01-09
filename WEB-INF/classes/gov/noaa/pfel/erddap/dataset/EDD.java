@@ -65,12 +65,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
-import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.io.StringWriter;
 import java.io.Writer;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.text.MessageFormat;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -744,13 +746,13 @@ public abstract class EDD {
           case "EDDTableCopy" -> {
             return EDDTableCopy.fromXml(erddap, xmlReader);
           }
-            // if (type.equals("EDDTableCopyPost"))        return EDDTableCopyPost.fromXml(erddap,
-            // xmlReader); //inactive
+          // if (type.equals("EDDTableCopyPost"))        return EDDTableCopyPost.fromXml(erddap,
+          // xmlReader); //inactive
           case "EDDTableFromAsciiServiceNOS" -> {
             return EDDTableFromAsciiServiceNOS.fromXml(erddap, xmlReader);
           }
-            // if (type.equals("EDDTableFromBMDE"))        return EDDTableFromBMDE.fromXml(erddap,
-            // xmlReader); //inactive
+          // if (type.equals("EDDTableFromBMDE"))        return EDDTableFromBMDE.fromXml(erddap,
+          // xmlReader); //inactive
           case "EDDTableFromCassandra" -> {
             return EDDTableFromCassandra.fromXml(erddap, xmlReader);
           }
@@ -769,8 +771,8 @@ public abstract class EDD {
           case "EDDTableFromFileNames" -> {
             return EDDTableFromFileNames.fromXml(erddap, xmlReader);
           }
-            // if (type.equals("EDDTableFromMWFS"))        return EDDTableFromMWFS.fromXml(erddap,
-            // xmlReader); //inactive as of 2009-01-14
+          // if (type.equals("EDDTableFromMWFS"))        return EDDTableFromMWFS.fromXml(erddap,
+          // xmlReader); //inactive as of 2009-01-14
           case "EDDTableFromAsciiFiles" -> {
             return EDDTableFromAsciiFiles.fromXml(erddap, xmlReader);
           }
@@ -810,19 +812,19 @@ public abstract class EDD {
           case "EDDTableFromNccsvFiles" -> {
             return EDDTableFromNccsvFiles.fromXml(erddap, xmlReader);
           }
-            // if (type.equals("EDDTableFromNOS"))         return EDDTableFromNOS.fromXml(erddap,
-            // xmlReader); //inactive 2010-09-08
-            // if (type.equals("EDDTableFromNWISDV"))      return EDDTableFromNWISDV.fromXml(erddap,
-            // xmlReader); //inactive 2011-12-16
+          // if (type.equals("EDDTableFromNOS"))         return EDDTableFromNOS.fromXml(erddap,
+          // xmlReader); //inactive 2010-09-08
+          // if (type.equals("EDDTableFromNWISDV"))      return EDDTableFromNWISDV.fromXml(erddap,
+          // xmlReader); //inactive 2011-12-16
           case "EDDTableFromOBIS" -> {
             return EDDTableFromOBIS.fromXml(erddap, xmlReader);
           }
-            // if (type.equals("EDDTableFromPostDatabase"))return
-            // EDDTableFromPostDatabase.fromXml(erddap,
-            // xmlReader);
-            // if (type.equals("EDDTableFromPostNcFiles")) return
-            // EDDTableFromPostNcFiles.fromXml(erddap,
-            // xmlReader);
+          // if (type.equals("EDDTableFromPostDatabase"))return
+          // EDDTableFromPostDatabase.fromXml(erddap,
+          // xmlReader);
+          // if (type.equals("EDDTableFromPostNcFiles")) return
+          // EDDTableFromPostNcFiles.fromXml(erddap,
+          // xmlReader);
           case "EDDTableFromSOS" -> {
             return EDDTableFromSOS.fromXml(erddap, xmlReader);
           }
@@ -1688,6 +1690,7 @@ public abstract class EDD {
                 + SSR.minimalPercentEncode(
                     flagUrl(datasetID)); // %encode deals with & within flagUrl
         EDStatic.addTouch(subscriptionUrl);
+        EDStatic.ensureTouchThreadIsRunningIfNeeded();
         String2.log(datasetID + " sent a subscription request to the remote ERDDAP dataset.");
         // String2.log("subscriptionUrl=" + subscriptionUrl); //don't normally display; flags are
         // ~confidential
@@ -1767,6 +1770,7 @@ public abstract class EDD {
                   + " is subscribing to underlying fromErddap dataset:\n  "
                   + subscriptionUrl);
         EDStatic.addTouch(subscriptionUrl);
+        EDStatic.ensureTouchThreadIsRunningIfNeeded();
         return; // success
       }
     } catch (Throwable st) {
@@ -2160,8 +2164,8 @@ public abstract class EDD {
         case "/dataType" -> tDataType = content;
         case "addAttributes" -> tAttributes = getAttributesFromXml(xmlReader);
 
-          // PrimitiveArray taa= tAttributes.get("_FillValue");
-          // String2.log("getSDAD " + tSourceName + " _FillValue=" + taa);
+        // PrimitiveArray taa= tAttributes.get("_FillValue");
+        // String2.log("getSDAD " + tSourceName + " _FillValue=" + taa);
         default -> xmlReader.unexpectedTagException();
       }
     }
@@ -3768,7 +3772,7 @@ public abstract class EDD {
 
     OutputStreamSource outputStreamSource =
         new OutputStreamSourceSimple(
-            new BufferedOutputStream(new FileOutputStream(fullName + randomInt)));
+            new BufferedOutputStream(Files.newOutputStream(Paths.get(fullName + randomInt))));
 
     try {
 
@@ -9191,7 +9195,7 @@ public abstract class EDD {
                 ""; // perhaps sea_water_temperature, perhaps air or land
             case "mask1", "mask2", "not defined", "num", "qual" -> "";
 
-              // and other common incorrect names
+            // and other common incorrect names
             case "best_sea_surface_temperature" -> "sea_surface_temperature";
             case "eastward_sea_water_velocit" ->
                 // missing y
@@ -14380,7 +14384,7 @@ public abstract class EDD {
       }
 
       // save changed dxLines
-      dxLines.toFile(datasetsXmlFileName + "temp", File2.UTF_8, null);
+      dxLines.toFile(datasetsXmlFileName + "temp", StandardCharsets.UTF_8, null);
 
       // save errors to file and write to console
       String errorLogName =

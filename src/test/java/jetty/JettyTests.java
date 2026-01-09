@@ -85,11 +85,12 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.semver4j.Semver;
-import tags.TagFlaky;
+import tags.TagDisabledFlaky;
+import tags.TagDisabledIncompleteTest;
+import tags.TagDisabledThredds;
+import tags.TagExternal;
 import tags.TagImageComparison;
-import tags.TagIncompleteTest;
 import tags.TagJetty;
-import tags.TagThredds;
 import testDataset.EDDTestDataset;
 import testDataset.Initialization;
 import ucar.nc2.NetcdfFile;
@@ -129,7 +130,7 @@ class JettyTests {
     // If the cache/data folder is cold some machines might need longer. If
     // all of the data is already loaded on the machine, this can probably be
     // shortened.
-    Thread.sleep(10 * 60 * 1000);
+    Thread.sleep(5 * 60 * 1000);
     initialCroissantSetting = EDStatic.config.generateCroissantSchema;
   }
 
@@ -3420,6 +3421,11 @@ class JettyTests {
             + "\t\t:Southernmost_Northing = 54.34184 ;\n"
             + "\t\t:standard_name_vocabulary = \"CF Standard Name Table v29\" ;\n"
             + "\t\t:STATION_NAME = \"Unimak3\" ;\n"
+            + "\t\t:summary = \"Pacific Marine Environmental Laboratory (PMEL) Fisheries-Oceanography Cooperative Investigations (FOCI) Chukchi Sea. PMEL EcoFOCI data from a local source.\" ;\n"
+            + "\t\t:time_coverage_end = \"2012-09-06T23:57:00Z\" ;\n"
+            + "\t\t:time_coverage_start = \"2010-09-05T11:22:00Z\" ;\n"
+            + "\t\t:title = \"PMEL EcoFOCI Chukchi Sea profile data, 2010-2012\" ;\n"
+            + "\t\t:WATER_DEPTH = 0 ;\n"
             + "\t\t:WATER_MASS = \"A\" ;\n"
             + "\t\t:Westernmost_Easting = -174.6603 ;\n"
             + "}\n"
@@ -6185,7 +6191,7 @@ class JettyTests {
         SSR.getUrlResponseStringUnchanged(EDStatic.erddapUrl + "/tabledap/erdGlobecBottle.html");
     assertTrue(
         results.contains(
-            """
+"""
 <option>.asc - View OPeNDAP-style ISO-8859-1 comma-separated text.
 <option>.croissant - Download the dataset croissant schema.
 <option>.csv - Download a ISO-8859-1 comma-separated text table (line 1: names; line 2: units; ISO 8601 times).
@@ -6240,7 +6246,7 @@ class JettyTests {
         SSR.getUrlResponseStringUnchanged(EDStatic.erddapUrl + "/griddap/testGriddedNcFiles.html");
     assertTrue(
         results.contains(
-            """
+"""
 <option>.asc - View OPeNDAP-style ISO-8859-1 comma-separated text.
 <option>.croissant - Download the dataset croissant schema.
 <option>.csv - Download a ISO-8859-1 comma-separated text table (line 1: names; line 2: units; ISO 8601 times).
@@ -6458,7 +6464,7 @@ class JettyTests {
   }
 
   @org.junit.jupiter.api.Test
-  @TagJetty
+  @TagExternal
   void testForBrokenLinks() throws Exception {
     this.testForBrokenLinks(
         "http://localhost:" + PORT + "/erddap/convert/oceanicAtmosphericAcronyms.html");
@@ -6635,6 +6641,11 @@ class JettyTests {
                 + "    },\n"
                 + "    {\n"
                 + "      \"@type\": \"Dataset\",\n"
+                + "      \"name\": \"California Underwater Glider Network - Line 90\",\n"
+                + "      \"sameAs\": \"http://localhost:8080/erddap/info/binnedCUGN90/index.html\"\n"
+                + "    },\n"
+                + "    {\n"
+                + "      \"@type\": \"Dataset\",\n"
                 + "      \"name\": \"Channel Islands, Kelp Forest Monitoring, Sea Temperature, 1993-2007\",\n"
                 + "      \"sameAs\": \"http://localhost:8080/erddap/info/erdCinpKfmT/index.html\"\n"
                 + "    },\n"
@@ -6750,6 +6761,11 @@ class JettyTests {
                 + "    },\n"
                 + "    {\n"
                 + "      \"@type\": \"Dataset\",\n"
+                + "      \"name\": \"dfo-marvin1003-20250925T1927\",\n"
+                + "      \"sameAs\": \"http://localhost:8080/erddap/info/Grid_NC_1D_2D/index.html\"\n"
+                + "    },\n"
+                + "    {\n"
+                + "      \"@type\": \"Dataset\",\n"
                 + "      \"name\": \"ECMWF (RSMC) data from a local source., Lon+/-180\",\n"
                 + "      \"sameAs\": \"http://localhost:8080/erddap/info/ECMWF-FIXED/index.html\"\n"
                 + "    },\n"
@@ -6835,6 +6851,11 @@ class JettyTests {
                 + "    },\n"
                 + "    {\n"
                 + "      \"@type\": \"Dataset\",\n"
+                + "      \"name\": \"MODIS Aqua, Level-3 SMI, Global, 4km, Particulate Organic Carbon, 2003-present (1 Day Composite) as Table\",\n"
+                + "      \"sameAs\": \"http://localhost:8080/erddap/info/TableAggregateRows_nceiPH53sst/index.html\"\n"
+                + "    },\n"
+                + "    {\n"
+                + "      \"@type\": \"Dataset\",\n"
                 + "      \"name\": \"MODISA L3 SMI,\",\n"
                 + "      \"sameAs\": \"http://localhost:8080/erddap/info/testUInt16File/index.html\"\n"
                 + "    },\n"
@@ -6912,6 +6933,11 @@ class JettyTests {
                 + "      \"@type\": \"Dataset\",\n"
                 + "      \"name\": \"NOAA Coral Reef Watch 25km Ocean Acidification, Caribbean, Preliminary, 0.25°, 2016-present\",\n"
                 + "      \"sameAs\": \"http://localhost:8080/erddap/info/testActualRange/index.html\"\n"
+                + "    },\n"
+                + "    {\n"
+                + "      \"@type\": \"Dataset\",\n"
+                + "      \"name\": \"NOAA GOES-17 ABI L1b Radiances CONUS\",\n"
+                + "      \"sameAs\": \"http://localhost:8080/erddap/info/noaa_goes17_abi_l1b_radc/index.html\"\n"
                 + "    },\n"
                 + "    {\n"
                 + "      \"@type\": \"Dataset\",\n"
@@ -7325,6 +7351,11 @@ class JettyTests {
                 + "    },\n"
                 + "    {\n"
                 + "      \"@type\": \"Dataset\",\n"
+                + "      \"name\": \"California Underwater Glider Network - Line 90\",\n"
+                + "      \"sameAs\": \"http://localhost:8080/erddap/info/binnedCUGN90/index.html\"\n"
+                + "    },\n"
+                + "    {\n"
+                + "      \"@type\": \"Dataset\",\n"
                 + "      \"name\": \"Channel Islands, Kelp Forest Monitoring, Sea Temperature, 1993-2007\",\n"
                 + "      \"sameAs\": \"http://localhost:8080/erddap/info/erdCinpKfmT/index.html\"\n"
                 + "    },\n"
@@ -7440,6 +7471,11 @@ class JettyTests {
                 + "    },\n"
                 + "    {\n"
                 + "      \"@type\": \"Dataset\",\n"
+                + "      \"name\": \"dfo-marvin1003-20250925T1927\",\n"
+                + "      \"sameAs\": \"http://localhost:8080/erddap/info/Grid_NC_1D_2D/index.html\"\n"
+                + "    },\n"
+                + "    {\n"
+                + "      \"@type\": \"Dataset\",\n"
                 + "      \"name\": \"ECMWF (RSMC) data from a local source., Lon+/-180\",\n"
                 + "      \"sameAs\": \"http://localhost:8080/erddap/info/ECMWF-FIXED/index.html\"\n"
                 + "    },\n"
@@ -7525,6 +7561,11 @@ class JettyTests {
                 + "    },\n"
                 + "    {\n"
                 + "      \"@type\": \"Dataset\",\n"
+                + "      \"name\": \"MODIS Aqua, Level-3 SMI, Global, 4km, Particulate Organic Carbon, 2003-present (1 Day Composite) as Table\",\n"
+                + "      \"sameAs\": \"http://localhost:8080/erddap/info/TableAggregateRows_nceiPH53sst/index.html\"\n"
+                + "    },\n"
+                + "    {\n"
+                + "      \"@type\": \"Dataset\",\n"
                 + "      \"name\": \"MODISA L3 SMI,\",\n"
                 + "      \"sameAs\": \"http://localhost:8080/erddap/info/testUInt16File/index.html\"\n"
                 + "    },\n"
@@ -7602,6 +7643,11 @@ class JettyTests {
                 + "      \"@type\": \"Dataset\",\n"
                 + "      \"name\": \"NOAA Coral Reef Watch 25km Ocean Acidification, Caribbean, Preliminary, 0.25°, 2016-present\",\n"
                 + "      \"sameAs\": \"http://localhost:8080/erddap/info/testActualRange/index.html\"\n"
+                + "    },\n"
+                + "    {\n"
+                + "      \"@type\": \"Dataset\",\n"
+                + "      \"name\": \"NOAA GOES-17 ABI L1b Radiances CONUS\",\n"
+                + "      \"sameAs\": \"http://localhost:8080/erddap/info/noaa_goes17_abi_l1b_radc/index.html\"\n"
                 + "    },\n"
                 + "    {\n"
                 + "      \"@type\": \"Dataset\",\n"
@@ -10617,6 +10663,9 @@ class JettyTests {
         globecBottle.makeNewFileForDapQuery(
             language, null, null, tUserDapQuery, dir, globecBottle.className() + "_Data", ".nc");
     results = NcHelper.ncdump(dir + tName, "");
+    results =
+        results.replaceFirst("^netcdf\\s+(.+?)\\s*\\{", "netcdf EDDTableFromNcFiles_Data.nc {");
+    results = results.replaceAll("\r\n", "\n");
     String tHeader1 =
         "netcdf EDDTableFromNcFiles_Data.nc {\n"
             + "  dimensions:\n"
@@ -10763,17 +10812,107 @@ class JettyTests {
             ".ncHeader");
     // TestUtil.displayInBrowser("file://" + dir + tName);
     results = File2.directReadFromUtf8File(dir + tName);
-    String2.log(results);
 
+    results = results.replaceAll("\r\n", "\n");
+    results =
+        results.replaceFirst("^netcdf\\s+(.+?)\\s*\\{", "netcdf EDDTableFromNcFiles_Data.nc {");
+    tHeader1 =
+"""
+netcdf EDDTableFromNcFiles_Data.nc {
+  dimensions:
+    row = 1007;
+    ship_strlen = 11;
+  variables:
+    float longitude(row=1007);
+      :_CoordinateAxisType = "Lon";
+      :_FillValue = 327.67f; // float
+      :actual_range = -126.0f, -124.1f; // float
+      :axis = "X";
+      :ioos_category = "Location";
+      :long_name = "Longitude";
+      :missing_value = 327.67f; // float
+      :standard_name = "longitude";
+      :units = "degrees_east";
+
+    float NO3(row=1007);
+      :_FillValue = -99.0f; // float
+      :actual_range = 0.0f, 99.79f; // float
+      :colorBarMaximum = 50.0; // double
+      :colorBarMinimum = 0.0; // double
+      :ioos_category = "Dissolved Nutrients";
+      :long_name = "Nitrate";
+      :missing_value = -9999.0f; // float
+      :standard_name = "mole_concentration_of_nitrate_in_sea_water";
+      :units = "micromoles L-1";
+
+    double time(row=1007);
+      :_CoordinateAxisType = "Time";
+      :actual_range = 1.02833814E9, 1.02978828E9; // double
+      :axis = "T";
+      :cf_role = "profile_id";
+      :ioos_category = "Time";
+      :long_name = "Time";
+      :standard_name = "time";
+      :time_origin = "01-JAN-1970 00:00:00";
+      :units = "seconds since 1970-01-01T00:00:00Z";
+
+    char ship(row=1007, ship_strlen=11);
+      :_Encoding = "ISO-8859-1";
+      :ioos_category = "Identifier";
+      :long_name = "Ship";
+
+  // global attributes:
+  :cdm_data_type = "TrajectoryProfile";
+  :cdm_profile_variables = "cast, longitude, latitude, time";
+  :cdm_trajectory_variables = "cruise_id, ship";
+  :Conventions = "COARDS, CF-1.6, ACDD-1.3";
+  :Easternmost_Easting = -124.1f; // float
+  :featureType = "TrajectoryProfile";
+  :geospatial_lat_max = 44.65; // double
+  :geospatial_lat_min = 41.9; // double
+  :geospatial_lat_units = "degrees_north";
+  :geospatial_lon_max = -124.1f; // float
+  :geospatial_lon_min = -126.0f; // float
+  :geospatial_lon_units = "degrees_east";
+  :geospatial_vertical_max = 0.0; // double
+  :geospatial_vertical_min = 0.0; // double
+  :geospatial_vertical_positive = "up";
+  :geospatial_vertical_units = "m";
+  :history = """;
+    tHeader1 = tHeader1.replaceAll("\r\n", "\n");
     tResults = results.substring(0, tHeader1.length());
     Test.ensureEqual(tResults, tHeader1, "\nresults=\n" + results);
 
-    expected = tHeader2 + "}\n";
-    tPo = results.indexOf(expected.substring(0, 17));
+    tHeader2 =
+"""
+/erddap/tabledap/testGlobecBottle.ncHeader?longitude,NO3,time,ship&latitude>0&altitude>-5&time>=2002-08-03";
+  :id = "Globec_bottle_data_2002";
+  :infoUrl = "https://en.wikipedia.org/wiki/Global_Ocean_Ecosystem_Dynamics";
+  :institution = "GLOBEC";
+  :keywords = "10um, active, after, ammonia, ammonium, attenuation, biosphere, bottle, cast, chemistry, chlorophyll, chlorophyll-a, color, concentration, concentration_of_chlorophyll_in_sea_water, cruise, data, density, dissolved, dissolved nutrients, dissolved o2, Earth Science > Biosphere > Vegetation > Photosynthetically Active Radiation, Earth Science > Oceans > Ocean Chemistry > Ammonia, Earth Science > Oceans > Ocean Chemistry > Chlorophyll, Earth Science > Oceans > Ocean Chemistry > Nitrate, Earth Science > Oceans > Ocean Chemistry > Nitrite, Earth Science > Oceans > Ocean Chemistry > Nitrogen, Earth Science > Oceans > Ocean Chemistry > Oxygen, Earth Science > Oceans > Ocean Chemistry > Phosphate, Earth Science > Oceans > Ocean Chemistry > Pigments, Earth Science > Oceans > Ocean Chemistry > Silicate, Earth Science > Oceans > Ocean Optics > Attenuation/Transmission, Earth Science > Oceans > Ocean Temperature > Water Temperature, Earth Science > Oceans > Salinity/Density > Salinity, fluorescence, fraction, from, globec, identifier, mass, mole, mole_concentration_of_ammonium_in_sea_water, mole_concentration_of_nitrate_in_sea_water, mole_concentration_of_nitrite_in_sea_water, mole_concentration_of_phosphate_in_sea_water, mole_concentration_of_silicate_in_sea_water, moles, moles_of_nitrate_and_nitrite_per_unit_mass_in_sea_water, n02, nep, nh4, nitrate, nitrite, nitrogen, no3, number, nutrients, o2, ocean, ocean color, oceans, optical, optical properties, optics, oxygen, passing, per, phaeopigments, phosphate, photosynthetically, pigments, plus, po4, properties, radiation, rosette, salinity, screen, sea, sea_water_practical_salinity, sea_water_temperature, seawater, sensor, sensors, ship, silicate, temperature, time, total, transmission, transmissivity, unit, vegetation, voltage, volume, volume_fraction_of_oxygen_in_sea_water, water";
+  :keywords_vocabulary = "GCMD Science Keywords";
+  :Northernmost_Northing = 44.65; // double
+  :sourceUrl = "(local files; contact erd.data@noaa.gov)";
+  :Southernmost_Northing = 41.9; // double
+  :standard_name_vocabulary = "CF Standard Name Table v70";
+  :subsetVariables = "cruise_id, ship, cast, longitude, latitude, time";
+  :time_coverage_end = "2002-08-19T20:18:00Z";
+  :time_coverage_start = "2002-08-03T01:29:00Z";
+  :title = "GLOBEC NEP Rosette Bottle Data (2002)";
+  :Westernmost_Easting = -126.0f; // float
+}
+                """;
+    results =
+        results.substring(0, results.indexOf("  :license = "))
+            + results.substring(results.indexOf("  :Northernmost_Northing = "));
+    results =
+        results.substring(0, results.indexOf("  :summary = "))
+            + results.substring(results.indexOf("  :time_coverage_end = "));
+    tPo = results.indexOf(tHeader2.substring(0, 17));
     Test.ensureTrue(tPo >= 0, "tPo=-1 results=\n" + results);
     Test.ensureEqual(
-        results.substring(tPo, Math.min(results.length(), tPo + expected.length())),
-        expected,
+        results.substring(tPo, Math.min(results.length(), tPo + tHeader2.length())),
+        tHeader2,
         "results=\n" + results);
 
     // .odvTxt
@@ -11295,8 +11434,7 @@ class JettyTests {
             tLocalDir),
         5,
         "nFilesToDownload");
-    Math2.sleep(10000);
-    // String2.pressEnterToContinue("Hopefully the first download tasks finished.");
+    Math2.sleep(1000);
 
     // Use ".*" for the path regex to make the test compatible with windows systems.
     // The issue is that Windows sometimes uses / and sometimes uses \ as a path separator.
@@ -11339,8 +11477,7 @@ class JettyTests {
             tLocalDir),
         2,
         "nFilesToDownload");
-    Math2.sleep(3000);
-    // String2.pressEnterToContinue("Hopefully the download tasks finished.");
+    Math2.sleep(1000);
 
     results =
         FileVisitorDNLS.oneStep( // throws IOException if "Too many open files"
@@ -11661,9 +11798,7 @@ class JettyTests {
         // Nothing wront here, it's common for this to thow an error and then kick off the file
         // copies.
       }
-      Math2.sleep(5000);
-      // String2.pressEnterToContinue(
-      // "\n*** When the tasks are finished, press Enter.");
+
       edd = EDDTableFromNcFiles.oneFromXmlFragment(null, results);
 
       Test.ensureEqual(edd.datasetID(), tDatasetID, "");
@@ -11956,10 +12091,8 @@ class JettyTests {
     results = SSR.getUrlResponseStringUnchanged(baseUrl + tQuery);
     expected =
         "*GLOBAL*,Conventions,\"COARDS, CF-1.6, ACDD-1.3, NCCSV-1.2\"\n"
-            + (EDStatic.config.useSaxParser ? "*GLOBAL*,_FillValue,1.0E35f\n" : "")
             + "*GLOBAL*,cdm_data_type,TimeSeries\n"
             + "*GLOBAL*,cdm_timeseries_variables,\"array, station, wmo_platform_code, longitude, latitude, depth\"\n"
-            + (EDStatic.config.useSaxParser ? "*GLOBAL*,CREATION_DATE,hh:mm  D-MMM-YYYY\n" : "")
             + "*GLOBAL*,creator_email,Dai.C.McClurg@noaa.gov\n"
             + "*GLOBAL*,creator_name,GTMBA Project Office/NOAA/PMEL\n"
             + "*GLOBAL*,creator_type,group\n"
@@ -11986,9 +12119,7 @@ class JettyTests {
             + "*GLOBAL*,keywords,\"buoys, centered, daily, depth, Earth Science > Oceans > Ocean Temperature > Sea Surface Temperature, identifier, noaa, ocean, oceans, pirata, pmel, quality, rama, sea, sea_surface_temperature, source, station, surface, tao, temperature, time, triton\"\n"
             + "*GLOBAL*,keywords_vocabulary,GCMD Science Keywords\n"
             + "*GLOBAL*,license,\"Request for Acknowledgement: If you use these data in publications or presentations, please acknowledge the GTMBA Project Office of NOAA/PMEL. Also, we would appreciate receiving a preprint and/or reprint of publications utilizing the data for inclusion in our bibliography. Relevant publications should be sent to: GTMBA Project Office, NOAA/Pacific Marine Environmental Laboratory, 7600 Sand Point Way NE, Seattle, WA 98115\\n\\nThe data may be used and redistributed for free but is not intended\\nfor legal use, since it may contain inaccuracies. Neither the data\\nContributor, ERD, NOAA, nor the United States Government, nor any\\nof their employees or contractors, makes any warranty, express or\\nimplied, including warranties of merchantability and fitness for a\\nparticular purpose, or assumes any legal liability for the accuracy,\\ncompleteness, or usefulness, of this information.\"\n"
-            + (EDStatic.config.useSaxParser ? "*GLOBAL*,missing_value,1.0E35f\n" : "")
             + "*GLOBAL*,Northernmost_Northing,21.0d\n"
-            + (EDStatic.config.useSaxParser ? "*GLOBAL*,platform_code,CODE\n" : "")
             + "*GLOBAL*,project,\"TAO/TRITON, RAMA, PIRATA\"\n"
             + "*GLOBAL*,Request_for_acknowledgement,\"If you use these data in publications or presentations, please acknowledge the GTMBA Project Office of NOAA/PMEL. Also, we would appreciate receiving a preprint and/or reprint of publications utilizing the data for inclusion in our bibliography. Relevant publications should be sent to: GTMBA Project Office, NOAA/Pacific Marine Environmental Laboratory, 7600 Sand Point Way NE, Seattle, WA 98115\"\n"
             + "*GLOBAL*,sourceUrl,(local files)\n"
@@ -12157,10 +12288,8 @@ class JettyTests {
     results = SSR.getUrlResponseStringUnchanged(baseUrl + tQuery);
     expected =
         "*GLOBAL*,Conventions,\"COARDS, CF-1.6, ACDD-1.3, NCCSV-1.2\"\n"
-            + (EDStatic.config.useSaxParser ? "*GLOBAL*,_FillValue,1.0E35f\n" : "")
             + "*GLOBAL*,cdm_data_type,TimeSeries\n"
             + "*GLOBAL*,cdm_timeseries_variables,\"array, station, wmo_platform_code, longitude, latitude, depth\"\n"
-            + (EDStatic.config.useSaxParser ? "*GLOBAL*,CREATION_DATE,hh:mm  D-MMM-YYYY\n" : "")
             + "*GLOBAL*,creator_email,Dai.C.McClurg@noaa.gov\n"
             + "*GLOBAL*,creator_name,GTMBA Project Office/NOAA/PMEL\n"
             + "*GLOBAL*,creator_type,group\n"
@@ -12198,9 +12327,7 @@ class JettyTests {
             + "*GLOBAL*,keywords,\"buoys, centered, daily, depth, Earth Science > Oceans > Ocean Temperature > Sea Surface Temperature, identifier, noaa, ocean, oceans, pirata, pmel, quality, rama, sea, sea_surface_temperature, source, station, surface, tao, temperature, time, triton\"\n"
             + "*GLOBAL*,keywords_vocabulary,GCMD Science Keywords\n"
             + "*GLOBAL*,license,\"Request for Acknowledgement: If you use these data in publications or presentations, please acknowledge the GTMBA Project Office of NOAA/PMEL. Also, we would appreciate receiving a preprint and/or reprint of publications utilizing the data for inclusion in our bibliography. Relevant publications should be sent to: GTMBA Project Office, NOAA/Pacific Marine Environmental Laboratory, 7600 Sand Point Way NE, Seattle, WA 98115\\n\\nThe data may be used and redistributed for free but is not intended\\nfor legal use, since it may contain inaccuracies. Neither the data\\nContributor, ERD, NOAA, nor the United States Government, nor any\\nof their employees or contractors, makes any warranty, express or\\nimplied, including warranties of merchantability and fitness for a\\nparticular purpose, or assumes any legal liability for the accuracy,\\ncompleteness, or usefulness, of this information.\"\n"
-            + (EDStatic.config.useSaxParser ? "*GLOBAL*,missing_value,1.0E35f\n" : "")
             + "*GLOBAL*,Northernmost_Northing,21.0d\n"
-            + (EDStatic.config.useSaxParser ? "*GLOBAL*,platform_code,CODE\n" : "")
             + "*GLOBAL*,project,\"TAO/TRITON, RAMA, PIRATA\"\n"
             + "*GLOBAL*,Request_for_acknowledgement,\"If you use these data in publications or presentations, please acknowledge the GTMBA Project Office of NOAA/PMEL. Also, we would appreciate receiving a preprint and/or reprint of publications utilizing the data for inclusion in our bibliography. Relevant publications should be sent to: GTMBA Project Office, NOAA/Pacific Marine Environmental Laboratory, 7600 Sand Point Way NE, Seattle, WA 98115\"\n"
             + "*GLOBAL*,sourceUrl,(local files)\n"
@@ -12416,18 +12543,9 @@ class JettyTests {
             + "    Float64 actual_range 5.01, 5375.0;\n"
             + // 2014-01-17 was 5.0, 5374.0
             "    String axis \"Z\";\n"
-            + (EDStatic.config.useSaxParser
-                ? "    String grads_dim \"z\";\n" + "    String grads_mapping \"levels\";\n"
-                : "")
             + "    String ioos_category \"Location\";\n"
             + "    String long_name \"Depth\";\n"
-            + (EDStatic.config.useSaxParser
-                ? "    Float64 maximum 5375.0;\n"
-                    + "    Float64 minimum 5.01;\n"
-                    + "    String name \"Depth\";\n"
-                : "")
             + "    String positive \"down\";\n"
-            + (EDStatic.config.useSaxParser ? "    Float32 resolution 137.69205;\n" : "")
             + "    String standard_name \"depth\";\n"
             + "    String units \"m\";\n"
             + "  }";
@@ -12731,7 +12849,7 @@ class JettyTests {
   /** This tests saveAsKml. */
   @org.junit.jupiter.api.Test
   @TagJetty
-  @TagThredds // external server is failing to respond, so disable the test for now
+  @TagDisabledThredds // external server is failing to respond, so disable the test for now
   void testKml() throws Throwable {
     // testVerboseOn();
     int language = 0;
@@ -13006,21 +13124,9 @@ class JettyTests {
               + "      :_CoordinateAxisType = \"Time\";\n"
               + "      :actual_range = -3.122928E9, 1.2923712E9; // double\n"
               + "      :axis = \"T\";\n"
-              + (EDStatic.config.useSaxParser
-                  ? "      :grads_dim = \"t\";\n"
-                      + "      :grads_mapping = \"linear\";\n"
-                      + "      :grads_min = \"00z15jan1871\";\n"
-                      + "      :grads_size = \"1680\";\n"
-                      + "      :grads_step = \"1mo\";\n"
-                  : "")
               + "      :ioos_category = \"Time\";\n"
               + "      :legacy_time_adjust = \"true\";\n"
               + "      :long_name = \"Centered Time\";\n"
-              + (EDStatic.config.useSaxParser
-                  ? "      :maximum = \"00z15dec2010\";\n"
-                      + "      :minimum = \"00z15jan1871\";\n"
-                      + "      :resolution = 30.43657f; // float\n"
-                  : "")
               + "      :standard_name = \"time\";\n"
               + "      :time_origin = \"01-JAN-1970 00:00:00\";\n"
               + "      :units = \"seconds since 1970-01-01T00:00:00Z\";\n"
@@ -13030,18 +13136,9 @@ class JettyTests {
               + "      :_CoordinateZisPositive = \"down\";\n"
               + "      :actual_range = 5.01, 5375.0; // double\n"
               + "      :axis = \"Z\";\n"
-              + (EDStatic.config.useSaxParser
-                  ? "      :grads_dim = \"z\";\n" + "      :grads_mapping = \"levels\";\n"
-                  : "")
               + "      :ioos_category = \"Location\";\n"
               + "      :long_name = \"Depth\";\n"
-              + (EDStatic.config.useSaxParser
-                  ? "      :maximum = 5375.0; // double\n"
-                      + "      :minimum = 5.01; // double\n"
-                      + "      :name = \"Depth\";\n"
-                  : "")
               + "      :positive = \"down\";\n"
-              + (EDStatic.config.useSaxParser ? "      :resolution = 137.69205f; // float\n" : "")
               + "      :standard_name = \"depth\";\n"
               + "      :units = \"m\";\n"
               + "\n"
@@ -13049,18 +13146,8 @@ class JettyTests {
               + "      :_CoordinateAxisType = \"Lat\";\n"
               + "      :actual_range = -75.25, 89.25; // double\n"
               + "      :axis = \"Y\";\n"
-              + (EDStatic.config.useSaxParser
-                  ? "      :grads_dim = \"y\";\n"
-                      + "      :grads_mapping = \"linear\";\n"
-                      + "      :grads_size = \"330\";\n"
-                  : "")
               + "      :ioos_category = \"Location\";\n"
               + "      :long_name = \"Latitude\";\n"
-              + (EDStatic.config.useSaxParser
-                  ? "      :maximum = 89.25; // double\n"
-                      + "      :minimum = -75.25; // double\n"
-                      + "      :resolution = 0.5f; // float\n"
-                  : "")
               + "      :standard_name = \"latitude\";\n"
               + "      :units = \"degrees_north\";\n"
               + "\n"
@@ -13068,18 +13155,8 @@ class JettyTests {
               + "      :_CoordinateAxisType = \"Lon\";\n"
               + "      :actual_range = 0.25, 359.75; // double\n"
               + "      :axis = \"X\";\n"
-              + (EDStatic.config.useSaxParser
-                  ? "      :grads_dim = \"x\";\n"
-                      + "      :grads_mapping = \"linear\";\n"
-                      + "      :grads_size = \"720\";\n"
-                  : "")
               + "      :ioos_category = \"Location\";\n"
               + "      :long_name = \"Longitude\";\n"
-              + (EDStatic.config.useSaxParser
-                  ? "      :maximum = 359.75; // double\n"
-                      + "      :minimum = 0.25; // double\n"
-                      + "      :resolution = 0.5f; // float\n"
-                  : "")
               + "      :standard_name = \"longitude\";\n"
               + "      :units = \"degrees_east\";\n"
               + "\n"
@@ -13926,6 +14003,8 @@ class JettyTests {
     results =
         results.replaceAll(
             ":actual_range = -?[0-9]+.[0-9]+f, -?[0-9]+.[0-9]+f", ":actual_range = MIN, MAX");
+    results = results.replaceAll("\r\n", "\n");
+    expected = expected.replaceAll("\r\n", "\n");
     tPo = results.indexOf("  variables:\n");
     Test.ensureTrue(tPo >= 0, "tPo=-1 results=\n" + results);
     Test.ensureEqual(
@@ -13945,6 +14024,7 @@ class JettyTests {
       results =
           results.replaceAll(
               ":actual_range = -?[0-9]+.[0-9]+f, -?[0-9]+.[0-9]+f", ":actual_range = MIN, MAX");
+      results = results.replaceAll("\r\n", "\n");
       tPo = results.indexOf("  variables:\n");
       Test.ensureTrue(tPo >= 0, "tPo=-1 results=\n" + results);
       Test.ensureEqual(
@@ -14565,7 +14645,6 @@ class JettyTests {
       // "Restart the local erddap with quickRestart=true and with datasetID=" +
       // datasetID + " .\n" +
       // "Wait until all datasets are loaded.");
-      Math2.sleep(30000); // allow tasks to finish
 
       // change the file's timestamp
       File2.setLastModified(fullName, timestamp - 60000); // 1 minute earlier
@@ -16263,7 +16342,7 @@ class JettyTests {
   /** This tests hardFlag. */
   @org.junit.jupiter.api.Test
   @TagJetty
-  @TagIncompleteTest
+  @TagDisabledIncompleteTest
   void testHardFlag() throws Throwable {
     // String2.log("\n*** EDDGridLonPM180.testHardFlag()\n" +
     // "This test requires hawaii_d90f_20ee_c4cb and
@@ -16361,7 +16440,7 @@ class JettyTests {
     int firstTest = 0;
     int lastTest = 1000;
     // gc and sleep to give computer time to catch up from previous tests
-    for (int i = 0; i < 4; i++) Math2.gc("EDDGridFromNcFiles.testSpeed (between tests)", 5000);
+    for (int i = 0; i < 4; i++) Math2.gcAndWait("EDDGridFromNcFiles.testSpeed (between tests)");
     // boolean oReallyVerbose = reallyVerbose;
     // reallyVerbose = false;
     String outName;
@@ -16497,8 +16576,6 @@ class JettyTests {
 
     lastTest = Math.min(lastTest, extensions.length - 1);
     for (int ext = firstTest; ext <= lastTest; ext++) {
-      // String2.pressEnterToContinue("");
-      // Math2.sleep(3000);
       String dotExt = extensions[ext];
       // try {
       String2.log("\n*** EDDGridFromNcFiles.testSpeed test#" + ext + ": " + dotExt + " speed\n");
@@ -16531,7 +16608,6 @@ class JettyTests {
               + "ms (expected="
               + expectedMs[ext]
               + ")\n");
-      // Math2.sleep(3000);
 
       // if not too slow or too fast, break
       // if (time > 1.5 * Math.max(50, expectedMs[ext]) ||
@@ -17127,7 +17203,7 @@ class JettyTests {
   /** This tests dapToNc DGrid. */
   @org.junit.jupiter.api.Test
   @TagJetty
-  @TagFlaky // It seems if data is not cached to frequently fail for one of the sides
+  @TagDisabledFlaky // It seems if data is not cached to frequently fail for one of the sides
   // in erdQSwindmday
   void testDapToNcDGrid() throws Throwable {
     String2.log("\n\n*** OpendapHelper.testDapToNcDGrid");
@@ -17558,7 +17634,7 @@ class JettyTests {
   /** This tests findVarsWithSharedDimensions. */
   @org.junit.jupiter.api.Test
   @TagJetty
-  @TagFlaky // It seems if data is not cached to frequently fail for one of the sides
+  @TagDisabledFlaky // It seems if data is not cached to frequently fail for one of the sides
   // in erdQSwindmday
   void testFindVarsWithSharedDimensions() throws Throwable {
     String2.log("\n\n*** OpendapHelper.findVarsWithSharedDimensions");
@@ -17607,7 +17683,7 @@ class JettyTests {
   /** This tests findAllVars. */
   @org.junit.jupiter.api.Test
   @TagJetty
-  @TagThredds
+  @TagDisabledThredds
   void testFindAllScalarOrMultiDimVars() throws Throwable {
     String2.log("\n\n*** OpendapHelper.testFindAllScalarOrMultiDimVars");
     String expected, results;
@@ -17951,9 +18027,6 @@ class JettyTests {
 
       // request status.html
       SSR.getUrlResponseStringUnchanged(EDStatic.erddapUrl + "/status.html");
-      Math2.sleep(1000);
-      //   TestUtil.displayInBrowser("file://" + EDStatic.config.bigParentDirectory +
-      // "logs/log.txt");
 
       //   String2.pressEnterToContinue(
       //       "Look at log.txt to see if update was run and successfully "
@@ -17979,7 +18052,7 @@ class JettyTests {
         tedd.makeNewFileForDapQuery(language, null, null, "", dir, tedd.className() + "1", ".das");
     results = File2.directReadFrom88591File(dir + tName);
     expected =
-        """
+"""
 Attributes {
  s {
   longitude {
@@ -18191,7 +18264,7 @@ Attributes {
     Test.ensureEqual(results.substring(0, expected.length()), expected, "results=\n" + results);
 
     expected =
-        """
+"""
     String id "AVHRR_Pathfinder-NCEI-L3C-v5.3";
     String infoUrl "https://data.nodc.noaa.gov/cgi-bin/iso?id=gov.noaa.nodc:AVHRR_Pathfinder-NCEI-L3C-v5.3";
     String institution "NCEI";
@@ -19954,12 +20027,10 @@ completeness, or usefulness, of this information.";
             + "https://oceanview.pfeg.noaa.gov/las_fish1/doc/marketlist.html .\\n"
             + "cdm_data_type=Other\\n"
             + "Conventions=COARDS, CF-1.6, ACDD-1.3, NCCSV-1.2\\n"
-            + "id=Zebraperch\\n"
             + "infoUrl=https://oceanview.pfeg.noaa.gov/las_fish1/doc/names_describe.html\\n"
             + "institution=CA DFG, NOAA ERD\\n"
             + "keywords_vocabulary=GCMD Science Keywords\\n"
             + "naming_authority=gov.noaa.pfeg.coastwatch\\n"
-            + "observationDimension=row\\n"
             + "sourceUrl=https://oceanview.pfeg.noaa.gov/thredds/dodsC/CA_market_catch/ca_fish_grouped.nc\\n"
             + "standard_name_vocabulary=CF Standard Name Table v70\\n"
             + "subsetVariables=fish, port\\n"
@@ -20530,7 +20601,7 @@ completeness, or usefulness, of this information.";
             + "    \"email\": \"Janet.Mason@noaa.gov\",\n"
             + "    \"sameAs\": \"https://www.pfeg.noaa.gov\"\n"
             + "  },\n"
-            + "  \"identifier\": \"gov.noaa.pfeg.coastwatch/Zebraperch\",\n"
+            + "  \"identifier\": \"rerdCAMarCatLM\",\n"
             + "  \"temporalCoverage\": \"1928-01-16T00:00:00Z/2002-12-16T00:00:00Z\"\n"
             + "}\n";
     tResults = results.substring(0, Math.min(results.length(), expected.length()));
@@ -20544,5 +20615,30 @@ completeness, or usefulness, of this information.";
     assertTrue(results.contains(expected4), "Mismatch on end of schema. results=\n" + results);
     tResults = results.substring(0, Math.min(results.length(), expected.length()));
     Test.ensureEqual(tResults, expected, "results=\n" + results);
+  }
+
+  @org.junit.jupiter.api.Test
+  @TagJetty
+  void testCopyImages() throws Exception {
+    // downloadFile will throw an error if the file does not exist.
+    SSR.downloadFile(
+        "http://localhost:" + PORT + "/erddap/images/QuestionMarkTest.png",
+        TEMP_DIR.toAbsolutePath().toString() + "/QuestionMarkTest.png",
+        true);
+
+    SSR.downloadFile(
+        "http://localhost:" + PORT + "/erddap/images/nlogo2.gif",
+        TEMP_DIR.toAbsolutePath().toString() + "/nlogo2.gif",
+        true);
+
+    SSR.downloadFile(
+        "http://localhost:" + PORT + "/erddap/images/noaa2000.gif",
+        TEMP_DIR.toAbsolutePath().toString() + "/noaa2000.gif",
+        true);
+
+    SSR.downloadFile(
+        "http://localhost:" + PORT + "/erddap/images/noaa_otherName.gif",
+        TEMP_DIR.toAbsolutePath().toString() + "/noaa_otherName.gif",
+        true);
   }
 }

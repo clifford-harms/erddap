@@ -85,12 +85,13 @@ import java.awt.image.BufferedImage;
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.StringReader;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.text.MessageFormat;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -1436,7 +1437,8 @@ public class Erddap extends HttpServlet {
                 + "</a>\n"
                 + "    </td>\n"
                 + "  </tr>\n");
-      writer.write("""
+      writer.write(
+          """
               </table>
               &nbsp;
 
@@ -1478,7 +1480,8 @@ public class Erddap extends HttpServlet {
               + "\n");
 
       // end of search/protocol options list
-      writer.write("""
+      writer.write(
+          """
 
               </ul>
               <p>&nbsp;<hr>
@@ -4397,7 +4400,8 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
                   + "</att>\n"
                   + "        </addAttributes>\n"
                   + "    </dataVariable>\n");
-        content.append("""
+        content.append(
+            """
                 </dataset>
 
                 """);
@@ -6749,7 +6753,8 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
                 Message.EDD_FILES,
                 EDStatic.messages.get(Message.DOCUMENTATION, language)));
         writer.write(EDStatic.messages.filesDocumentation(language, tErddapUrl));
-        writer.write("""
+        writer.write(
+            """
 
                 </div>
                 """);
@@ -6757,7 +6762,8 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
       } catch (Exception e) {
         EDStatic.rethrowClientAbortException(e); // first thing in catch{}
         writer.write(EDStatic.htmlForException(language, e));
-        writer.write("""
+        writer.write(
+            """
 
                 </div>
                 """);
@@ -6807,9 +6813,22 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
         justExtension = id;
         id = "";
       } else if (id.length() > 0) {
-        // id is something, but didn't end in slash
-        // presumably it is datasetID without slash
-        sendRedirect(response, id + "/");
+        if (gridDatasetHashMap.get(id) != null || tableDatasetHashMap.get(id) != null) {
+          // id is something, but didn't end in slash
+          // presumably it is datasetID without slash
+          sendRedirect(response, id + "/");
+        } else {
+          sendResourceNotFoundError(
+              requestNumber,
+              request,
+              response,
+              EDStatic.bilingual(
+                  language,
+                  MessageFormat.format(EDStatic.messages.get(Message.UNKNOWN_DATASET_ID, 0), id),
+                  MessageFormat.format(
+                      EDStatic.messages.get(Message.UNKNOWN_DATASET_ID, language), id)));
+        }
+
         return;
       }
     } else {
@@ -8675,7 +8694,7 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
         return;
       }
 
-        // these 3 are demos.  Remove them (and links to them)?  add update(language)?
+      // these 3 are demos.  Remove them (and links to them)?  add update(language)?
       case "demo110.html" -> {
         doWmsDemo(
             language,
@@ -11332,7 +11351,8 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
                 + "\n");
       }
 
-      scripts.append("""
+      scripts.append(
+          """
                 }
 
                 var overlays = {
@@ -13191,7 +13211,8 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
             } else {
               OutputStream out =
                   new BufferedOutputStream(
-                      new FileOutputStream(actualDir + virtualFileName + fileExtension));
+                      Files.newOutputStream(
+                          Paths.get(actualDir + virtualFileName + fileExtension)));
               OutputStreamSource oss = new OutputStreamSourceSimple(out);
 
               try { // most exceptions written to image.  some throw throwable.
@@ -13345,7 +13366,7 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
           return;
         }
       }
-        // end of /exportImage[/fileName]
+      // end of /exportImage[/fileName]
 
       case "query" -> {
         // ...
@@ -14537,7 +14558,8 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
                   + "        setHidden(); "
                   + dFormName
                   + ".submit();}\">\n\n");
-        writer.write("""
+        writer.write(
+            """
                   </td>
                 </tr>
 
@@ -14711,7 +14733,8 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
               + ".scrollY.value=dd.getScrollY(); "
               + "\n} catch (ex) {if (typeof(console) != 'undefined') console.log(ex.toString());}\n"
               + "}\n");
-      writer.write("""
+      writer.write(
+          """
               //-->
               </script>\s
               """);
@@ -18221,7 +18244,8 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
               + "\n");
     }
 
-    writer.write("""
+    writer.write(
+        """
               ]
             }
             </script>
@@ -18288,8 +18312,8 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
       case "uint" -> "cr:UInt32";
       case "ushort" -> "cr:UInt16";
       case "ubyte" -> "cr:UInt8";
-        // Default to return "text", it hopefully should be the least likely to break with an
-        // unknown type.
+      // Default to return "text", it hopefully should be the least likely to break with an
+      // unknown type.
       default -> "sc:Text";
     };
   }
@@ -25095,6 +25119,7 @@ widgets.select("frequencyOption", "", 1, frequencyOptions, frequencyOption, "") 
                     + MustBe.throwableToString(actionT));
           }
         }
+        EDStatic.ensureTouchThreadIsRunningIfNeeded();
 
         // trigger RSS action
         // (after new dataset is in place and if there is either a current or older dataset)

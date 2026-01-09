@@ -11,6 +11,7 @@ import com.cohort.util.Test;
 import com.cohort.util.XML;
 import gov.noaa.pfel.coastwatch.sgt.SgtMap;
 import gov.noaa.pfel.coastwatch.util.FileVisitorDNLS;
+import gov.noaa.pfel.coastwatch.util.RegexFilenameFilter;
 import gov.noaa.pfel.coastwatch.util.SSR;
 import gov.noaa.pfel.erddap.http.CorsResponseFilter;
 import gov.noaa.pfel.erddap.util.Metrics.FeatureFlag;
@@ -273,11 +274,15 @@ public class EDConfig {
   @FeatureFlag public final boolean useEddReflection;
   @FeatureFlag public boolean enableCors;
   @FeatureFlag public boolean includeNcCFSubsetVariables;
+  @FeatureFlag public boolean ncHeaderMakeFile = false;
   @FeatureFlag public boolean useSisISO19115 = false;
   @FeatureFlag public boolean useSisISO19139 = false;
   @FeatureFlag public boolean useHeadersForUrl = true;
   @FeatureFlag public boolean generateCroissantSchema = true;
+  @FeatureFlag public boolean touchThreadOnlyWhenItems = true;
   @FeatureFlag public boolean taskCacheClear = true;
+  @FeatureFlag public boolean useNcMetadataForFileTable = true;
+  @FeatureFlag public boolean backgroundCreateSubsetTables = true;
 
   public EDConfig(String webInfParentDirectory) throws Exception {
     fullPaletteDirectory = webInfParentDirectory + "WEB-INF/cptfiles/";
@@ -624,7 +629,11 @@ public class EDConfig {
     cacheMillis = getSetupEVInt(setup, ev, "cacheMinutes", DEFAULT_cacheMinutes) * 60000L;
     cacheClearMillis =
         getSetupEVInt(setup, ev, "cacheClearMinutes", DEFAULT_cacheMinutes / 4) * 60000L;
+    touchThreadOnlyWhenItems = getSetupEVBoolean(setup, ev, "touchThreadOnlyWhenItems", true);
     taskCacheClear = getSetupEVBoolean(setup, ev, "taskCacheClear", true);
+    useNcMetadataForFileTable = getSetupEVBoolean(setup, ev, "useNcMetadataForFileTable", true);
+    backgroundCreateSubsetTables =
+        getSetupEVBoolean(setup, ev, "backgroundCreateSubsetTables", true);
     lowMemCacheGbLimit = getSetupEVInt(setup, ev, "lowMemCacheGbLimit", DEFAULT_lowMemCacheGbLimit);
     loadDatasetsMinMillis =
         Math.max(
@@ -671,6 +680,7 @@ public class EDConfig {
         getSetupEVBoolean(setup, ev, "variablesMustHaveIoosCategory", true);
     warName = getSetupEVString(setup, ev, "warName", "erddap");
     includeNcCFSubsetVariables = getSetupEVBoolean(setup, ev, "includeNcCFSubsetVariables", false);
+    ncHeaderMakeFile = getSetupEVBoolean(setup, ev, "ncHeaderMakeFile", false);
     useSisISO19115 = getSetupEVBoolean(setup, ev, "useSisISO19115", false);
     useSisISO19139 = getSetupEVBoolean(setup, ev, "useSisISO19139", false);
     generateCroissantSchema = getSetupEVBoolean(setup, ev, "generateCroissantSchema", true);
@@ -689,6 +699,8 @@ public class EDConfig {
         getSetupEVInt(setup, ev, "mqttConnectionTimeout", DEFAULT_CONNECTION_TIMEOUT);
     mqttAutomaticReconnect =
         getSetupEVBoolean(setup, ev, "mqttAutomaticReconnect", DEFAULT_AUTO_RECONNECT);
+
+    copyContentImagesToWebApps();
     // ensure images exist and get their sizes
     Image tImage = Image2.getImage(imageDir + lowResLogoImageFile, 10000, false);
     lowResLogoImageFileWidth = tImage.getWidth(null);
@@ -701,6 +713,30 @@ public class EDConfig {
     googleEarthLogoFileHeight = tImage.getHeight(null);
 
     lazyInitializeStatics();
+  }
+
+  private void copyContentImagesToWebApps() {
+    // copy all <contentDirectory>images/ (and subdirectories) files to imageDir (and
+    // subdirectories)
+    String tFiles[] =
+        RegexFilenameFilter.recursiveFullNameList(contentDirectory + "images/", ".+", false);
+    String2.log("contentDirectory: " + contentDirectory);
+    for (String file : tFiles) {
+      int tpo = file.indexOf("/images/");
+      String2.log("copying file: " + file);
+      if (tpo < 0) tpo = file.indexOf("\\images\\");
+      if (tpo < 0) {
+        String2.log("'/images/' not found in images/ file: " + file);
+        continue;
+      }
+      String tName = file.substring(tpo + 8);
+      File2.copy(contentDirectory + "images/" + tName, imageDir + tName);
+    }
+    // copy all <contentDirectory>cptfiles/ files to cptfiles
+    tFiles = RegexFilenameFilter.list(contentDirectory + "cptfiles/", ".+\\.cpt"); // not recursive
+    for (String tFile : tFiles) {
+      File2.copy(contentDirectory + "cptfiles/" + tFile, fullPaletteDirectory + tFile);
+    }
   }
 
   private void lazyInitializeStatics() {
