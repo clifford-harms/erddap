@@ -1,6 +1,5 @@
 package gov.noaa.pfel.erddap.dataset;
 
-import com.cohort.util.Calendar2;
 import com.cohort.util.File2;
 import com.cohort.util.MustBe;
 import com.cohort.util.SimpleException;
@@ -11,7 +10,7 @@ import gov.noaa.pfel.erddap.util.EDStatic;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import tags.TagMissingDataset;
+import tags.TagDisabledMissingDataset;
 import testDataset.Initialization;
 
 class EDDTableFromDatabaseTests {
@@ -33,18 +32,18 @@ class EDDTableFromDatabaseTests {
    * @throws Throwable if trouble
    */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testGenerateDatasetsXml() throws Throwable {
 
     // String2.log("\n*** EDDTableFromDatabase.testGenerateDatasetsXml");
     // testVerboseOn();
-    String name, tName, gdiResults, results, tResults, expected, userDapQuery, tQuery;
+    String tName, results, expected;
     String password;
     // password = String2.getStringFromSystemIn("local Postgres password? ");
     password = "MyPassword";
     String connectionProps[] =
         new String[] {"user", EDDTableFromDatabase.testUser, "password", password};
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
     int language = 0;
 
     // list catalogs
@@ -306,7 +305,7 @@ class EDDTableFromDatabaseTests {
    * @throws Throwable if trouble
    */
   @ParameterizedTest
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   @ValueSource(strings = {"testMyDatabaseNo", "testMyDatabasePartial", "testMyDatabaseYes"})
   void testBasic(String tDatasetID) throws Throwable {
     // String2.log("\n*** EDDTableFromDatabase.testBasic() tDatasetID=" +
@@ -314,10 +313,8 @@ class EDDTableFromDatabaseTests {
     // testVerboseOn();
     int language = 0;
     long eTime;
-    String tQuery;
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
     String results, expected;
-    String today = Calendar2.getCurrentISODateTimeStringZulu().substring(0, 10);
 
     EDDTableFromDatabase tedd =
         (EDDTableFromDatabase) EDDTableFromDatabase.oneFromDatasetsXml(null, tDatasetID);
@@ -449,7 +446,7 @@ class EDDTableFromDatabaseTests {
     Test.ensureEqual(results, expected, "\nresults=\n" + results);
     String2.log("  subset time=" + (System.currentTimeMillis() - eTime) + "ms");
 
-    // constrain numeric variable (even though knowsActualRange=false)
+    // constrain numeric variable
     tName =
         tedd.makeNewFileForDapQuery(
             language, null, null, "&height<162", dir, tedd.className() + "_ht162", ".csv");
@@ -854,10 +851,10 @@ class EDDTableFromDatabaseTests {
    * @throws Throwable if trouble
    */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testNonExistentVariable() throws Throwable {
     String2.log("\n*** EDDTableFromDatabase.testNonExistentVariable()");
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
     String results = "not set";
     int language = 0;
     try {
@@ -886,10 +883,10 @@ class EDDTableFromDatabaseTests {
    * @throws Throwable if trouble
    */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testNonExistentTable() throws Throwable {
     String2.log("\n*** EDDTableFromDatabase.testNonExistentTable()");
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
     String results = "not set";
     int language = 0;
     try {

@@ -12,10 +12,12 @@ import com.cohort.util.SimpleException;
 import com.cohort.util.String2;
 import com.cohort.util.Test;
 import gov.noaa.pfel.coastwatch.pointdata.Table;
+import gov.noaa.pfel.erddap.util.EDStatic;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
-import java.io.FileOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 
 /**
  * TableWriterAll provides a way to write a table to a series of DataOutputStreams (one per column)
@@ -28,14 +30,13 @@ import java.io.FileOutputStream;
  * @author Bob Simons (was bob.simons@noaa.gov, now BobSimons2.00@gmail.com) 2007-08-23
  */
 public class TableWriterAll extends TableWriter {
+  public static final String attributeTo = "gathering data in TableWriterAll";
 
-  public static String attributeTo = "gathering data in TableWriterAll";
-
-  protected int randomInt = Math2.random(Integer.MAX_VALUE);
+  protected final int randomInt = Math2.random(Integer.MAX_VALUE);
 
   // set by constructor
-  protected String dir;
-  protected String fileNameNoExt;
+  protected final String dir;
+  protected final String fileNameNoExt;
 
   // set firstTime
   // POLICY: because this class may be used in more than one thread,
@@ -44,6 +45,7 @@ public class TableWriterAll extends TableWriter {
   protected volatile long totalNRows = 0;
 
   protected Table cumulativeTable; // set by writeAllAndFinish, if used
+  private final CleanupTableWriterAction cleanupAction;
 
   /**
    * The constructor. TableWriterAll will create several temporary files using the dir+name as the
@@ -64,7 +66,67 @@ public class TableWriterAll extends TableWriter {
     fileNameNoExt = tFileNameNoExt;
     // String2.pressEnterToContinue(">> TableWriterAll random=" + randomInt + "\n" +
     // MustBe.stackTrace());
+    cleanupAction = new CleanupTableWriterAction(dir, fileNameNoExt, randomInt);
+    EDStatic.cleaner.register(this, cleanupAction);
+  }
 
+  private static final class CleanupTableWriterAction implements Runnable {
+
+    private DataOutputStream[] columnStreams;
+    private String[] columnNames;
+    private final String dir;
+    private final String fileNameNoExt;
+    private final int randomInt;
+
+    private CleanupTableWriterAction(String dir, String fileNameNoExt, int randomInt) {
+      this.dir = dir;
+      this.fileNameNoExt = fileNameNoExt;
+      this.randomInt = randomInt;
+    }
+
+    private void setColumnStreams(DataOutputStream[] columnStreams) {
+      this.columnStreams = columnStreams;
+    }
+
+    @Override
+    public void run() {
+      try {
+        // delete columnStreams (if it was still saving data)
+        if (columnStreams != null) {
+          for (int col = 0; col < columnStreams.length; col++) {
+            // close the stream
+            try {
+              if (columnStreams[col] != null) columnStreams[col].close();
+            } catch (Exception e) {
+            }
+            // an attempt to solve File2.delete problem on these files: it couldn't hurt
+            columnStreams[col] = null;
+          }
+          columnStreams = null;
+        }
+
+        // delete the files
+        if (columnNames == null) return;
+        for (String columnName : columnNames) {
+          // deletion isn't essential or urgent.
+          // We don't want to tie up the garbage collector thread.
+          File2.simpleDelete(
+              dir
+                  + fileNameNoExt
+                  + "."
+                  + randomInt
+                  + "."
+                  + String2.encodeFileNameSafe(columnName)
+                  + ".temp");
+        }
+      } catch (Throwable t) {
+        String2.log("TableWriterAll.releaseResources caught:\n" + MustBe.throwableToString(t));
+      }
+    }
+
+    private void setColumnNames(String[] columnNames) {
+      this.columnNames = columnNames;
+    }
   }
 
   /**
@@ -89,10 +151,13 @@ public class TableWriterAll extends TableWriter {
     int nColumns = table.nColumns();
     if (firstTime) {
       columnStreams = new DataOutputStream[nColumns];
+      cleanupAction.setColumnStreams(columnStreams);
+      cleanupAction.setColumnNames(columnNames);
       for (int col = 0; col < nColumns; col++) {
         String tFileName = columnFileName(col);
         columnStreams[col] =
-            new DataOutputStream(new BufferedOutputStream(new FileOutputStream(tFileName)));
+            new DataOutputStream(
+                new BufferedOutputStream(Files.newOutputStream(Paths.get(tFileName))));
         if (col == 0 && reallyVerbose)
           String2.log(
               "TableWriterAll nColumns="
@@ -109,6 +174,7 @@ public class TableWriterAll extends TableWriter {
     long newTotalNRows = totalNRows + table.nRows();
     Math2.ensureArraySizeOkay(newTotalNRows, attributeTo);
     Math2.ensureMemoryAvailable(newTotalNRows * 8, attributeTo);
+    Math2.ensureDiskAvailable(newTotalNRows * 8, EDStatic.config.fullCacheDirectory, attributeTo);
 
     // do everyTime stuff
     // write the data
@@ -172,11 +238,8 @@ public class TableWriterAll extends TableWriter {
         PrimitiveArray.factory(
             columnType(col), (int) totalNRows, false); // safe since checked above
     pa.setMaxIsMV(columnMaxIsMV[col]);
-    DataInputStream dis = dataInputStream(col);
-    try {
+    try (DataInputStream dis = dataInputStream(col)) {
       pa.readDis(dis, (int) totalNRows); // safe since checked above
-    } finally {
-      dis.close();
     }
     return pa;
   }
@@ -192,33 +255,6 @@ public class TableWriterAll extends TableWriter {
   }
 
   /**
-   * This is like the other column(col), but just gets up to the firstNRows.
-   *
-   * @param col 0..
-   * @param firstNRows puts a limit on the max number of rows this will return
-   * @return a PrimitiveArray with the requested data for one of the columns.
-   * @throws Throwable if trouble
-   */
-  public PrimitiveArray column(int col, int firstNRows) throws Throwable {
-    // get it from cumulativeTable
-    if (cumulativeTable != null) return cumulativeTable.getColumn(col);
-
-    // get it from DOSFile
-    Math2.ensureArraySizeOkay(totalNRows, "TableWriterAll");
-    PrimitiveArray pa =
-        PrimitiveArray.factory(
-            columnType(col), (int) totalNRows, false); // safe since checked above
-    pa.setMaxIsMV(columnMaxIsMV[col]);
-    DataInputStream dis = dataInputStream(col);
-    try {
-      pa.readDis(dis, Math.min(firstNRows, Math2.narrowToInt(totalNRows)));
-    } finally {
-      dis.close();
-    }
-    return pa;
-  }
-
-  /**
    * Call this after finish() to get the data from a DataInputStream with all of the data for one of
    * the columns. IT IS UP TO THE CALLER TO CLOSE THE DataInputStream. THIS USES ALMOST NO MEMORY.
    *
@@ -230,9 +266,7 @@ public class TableWriterAll extends TableWriter {
    * @throws Throwable if trouble (e.g., totalNRows > Integer.MAX_VALUE)
    */
   public DataInputStream dataInputStream(int col) throws Throwable {
-    DataInputStream dis =
-        new DataInputStream(File2.getDecompressedBufferedInputStream(columnFileName(col)));
-    return dis;
+    return new DataInputStream(File2.getDecompressedBufferedInputStream(columnFileName(col)));
   }
 
   public String columnFileName(int col) {
@@ -255,6 +289,13 @@ public class TableWriterAll extends TableWriter {
     return totalNRows;
   }
 
+  public void ensureMemoryForCumulativeTable() {
+    Table table = makeEmptyTable();
+    Math2.ensureMemoryAvailable(
+        nColumns() * nRows() * table.estimatedBytesPerRow(), // nRows() is a long
+        "TableWriterAll.cumulativeTable");
+  }
+
   /**
    * Call this after finish() to assemble the cumulative table. SINCE ENTIRE TABLE IS IN MEMORY,
    * THIS MAY TAKE TONS OF MEMORY. This checks ensureMemoryAvailable. THE CUMULATIVETABLE IS HELD IN
@@ -271,13 +312,13 @@ public class TableWriterAll extends TableWriter {
 
     // ensure memory available    too bad this is after all data is gathered
     int nColumns = nColumns();
-    Math2.ensureMemoryAvailable(
-        nColumns * nRows() * table.estimatedBytesPerRow(), // nRows() is a long
-        "TableWriterAll.cumulativeTable");
+    ensureMemoryForCumulativeTable();
 
     // actually get the data
     for (int col = 0; col < nColumns; col++) table.setColumn(col, column(col));
-    return table;
+
+    cumulativeTable = table;
+    return cumulativeTable;
   }
 
   /**
@@ -319,12 +360,8 @@ public class TableWriterAll extends TableWriter {
     }
   }
 
-  /**
-   * Users of this class shouldn't call this -- use releaseResources() instead. Java calls this when
-   * an object is no longer used, just before garbage collection.
-   */
-  protected void finalize() throws Throwable {
+  @Override
+  public void close() throws Exception {
     releaseResources();
-    super.finalize();
   }
 }

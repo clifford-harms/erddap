@@ -7,10 +7,16 @@ import com.cohort.array.StringArray;
 import com.cohort.util.File2;
 import com.cohort.util.Math2;
 import java.nio.file.Path;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import tags.TagSlowTests;
+import testDataset.Initialization;
 
 class SharedWatchServiceTests {
+  @BeforeAll
+  static void init() {
+    Initialization.edStatic();
+  }
 
   private static class EventHandler implements WatchUpdateHandler {
 
@@ -41,7 +47,7 @@ class SharedWatchServiceTests {
 
     StringArray contexts = new StringArray();
     String testDataDir =
-        Path.of(WatchDirectoryTests.class.getResource("/data/").toURI())
+        Path.of(SharedWatchServiceTests.class.getResource("/data/").toURI())
             .toString()
             .replace('\\', '/');
     String sourceDir = testDataDir;
@@ -50,7 +56,7 @@ class SharedWatchServiceTests {
     String file1 = "/columnarAsciiWithComments.txt";
     String file2 = "/csvAscii.txt";
     String results;
-    int sleep = 2000;
+    int sleep = 200;
 
     // delete all files in watchDir and subdir
     try {

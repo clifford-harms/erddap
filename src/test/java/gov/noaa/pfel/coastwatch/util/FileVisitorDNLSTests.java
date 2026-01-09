@@ -7,29 +7,37 @@ import com.cohort.util.File2;
 import com.cohort.util.Math2;
 import com.cohort.util.String2;
 import com.cohort.util.Test;
+import com.cohort.util.TestUtil;
 import gov.noaa.pfel.coastwatch.pointdata.Table;
 import java.io.BufferedReader;
 import java.io.StringReader;
 import java.nio.file.Path;
-import tags.TagAWS;
-import tags.TagExternalOther;
-import tags.TagLargeFiles;
-import tags.TagMissingDataset;
-import tags.TagMissingFile;
+import org.junit.jupiter.api.BeforeAll;
+import tags.TagDisabledAWS;
+import tags.TagDisabledExternalOther;
+import tags.TagDisabledLargeFiles;
+import tags.TagDisabledMissingDataset;
+import tags.TagDisabledMissingFile;
+import tags.TagDisabledThredds;
 import tags.TagSlowTests;
-import tags.TagThredds;
+import testDataset.Initialization;
 
 class FileVisitorDNLSTests {
+  @BeforeAll
+  static void init() {
+    Initialization.edStatic();
+  }
+
   /** This tests THREDDS-related methods. */
   @org.junit.jupiter.api.Test
-  @TagThredds
+  @TagDisabledThredds
   void testThredds() throws Throwable {
     // String2.log("\n*** FileVisitorDNLS.testThredds");
     // boolean oReallyVerbose = reallyVerbose;
     // reallyVerbose = true;
 
     if (true)
-      Test.knownProblem(
+      TestUtil.knownProblem(
           "2020-10-22 FileVisitorDNLS.testThredds is not run now because the sourceUrl often stalls: https://data.nodc.noaa.gov/thredds");
 
     // String url =
@@ -73,7 +81,7 @@ class FileVisitorDNLSTests {
             lastModified,
             fSize);
     String expected = // fails very slowly!
-        "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: https://www.ncei.noaa.gov/thredds-ocean/catalog/aquarius/nodc_binned_V4.0/monthly/testInvalidUrl/catalog.html\n";
+        "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: https://www.ncei.noaa.gov/thredds-ocean/catalog/aquarius/nodc_binned_V4.0/monthly/testInvalidUrl/catalog.html\n";
     Test.ensureEqual(results.substring(0, expected.length()), expected, "results=\n" + results);
 
     // test addToThreddsUrlList
@@ -139,7 +147,6 @@ class FileVisitorDNLSTests {
     String tPathRegex = null;
     Table table;
     long time;
-    int n;
     String results, expected;
     String testDir =
         Path.of(FileVisitorDNLSTests.class.getResource("/data/fileNames").toURI())
@@ -285,8 +292,6 @@ class FileVisitorDNLSTests {
     Test.ensureEqual(results, expected, "results=\n" + results);
 
     // *** huge dir
-    String unexpected =
-        "\nUnexpected FileVisitorDNLS error (but /data/gtspp/temp dir has variable nFiles):\n";
 
     if (doBigTest) {
       for (int attempt = 0; attempt < 2; attempt++) {
@@ -343,23 +348,18 @@ class FileVisitorDNLSTests {
   }
 
   /**
-   * This tests this class with Amazon AWS S3 file system. Your S3 credentials must be in <br>
-   * ~/.aws/credentials on Linux, OS X, or Unix <br>
-   * C:\Users\USERNAME\.aws\credentials on Windows See
+   * This tests this class with Amazon AWS S3 file system. It can use anonymous credentials.
    * https://docs.aws.amazon.com/AmazonS3/latest/dev/UsingMetadata.html See
    * https://docs.aws.amazon.com/AmazonS3/latest/dev/UsingBucket.html See
    * https://docs.aws.amazon.com/AmazonS3/latest/dev/ListingKeysHierarchy.html See
    * https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/setup.html#setup-credentials
    */
   @org.junit.jupiter.api.Test
-  @TagAWS
   void testAWSS3() throws Throwable {
     // String2.log("\n*** FileVisitorDNLS.testAWSS3");
 
     // verbose = true;
     Table table;
-    long time;
-    int n;
     String results, expected;
     // this works in browser: http://nasanex.s3.us-west-2.amazonaws.com
     // the full parent here doesn't work in a browser.
@@ -522,26 +522,177 @@ class FileVisitorDNLSTests {
     String2.log("\n*** FileVisitorDNLS.testAWSS3 finished.");
   }
 
+  /** This tests this class with Amazon AWS S3 file system using the */
+  @org.junit.jupiter.api.Test
+  void testAWSS3WithS3URI() throws Throwable {
+    // set region property
+    System.setProperty("aws.region", "us-west-2");
+
+    Table table;
+    String results, expected;
+    String parent = "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/";
+    String child = "CONUS/";
+    String pathRegex = null;
+
+    {
+
+      // !recursive and dirToo
+      table =
+          FileVisitorDNLS.oneStep(
+              "s3://nasanex/",
+              ".*",
+              false,
+              ".*",
+              true); // fileNameRegex, tRecursive, pathRegex, tDirectoriesToo
+      results = table.dataToString();
+      expected =
+          "directory,name,lastModified,size\n"
+              + "s3://nasanex/AVHRR/,,,\n"
+              + "s3://nasanex/CMIP5/,,,\n"
+              + "s3://nasanex/Landsat/,,,\n"
+              + "s3://nasanex/LOCA/,,,\n"
+              + "s3://nasanex/MAIAC/,,,\n"
+              + "s3://nasanex/MODIS/,,,\n"
+              + "s3://nasanex/NAIP/,,,\n"
+              + "s3://nasanex/NEX-DCP30/,,,\n"
+              + "s3://nasanex/NEX-GDDP/,,,\n";
+      Test.ensureEqual(results, expected, "results=\n" + results);
+
+      // !recursive and dirToo
+      table =
+          FileVisitorDNLS.oneStep(
+              "s3://nasanex/NEX-DCP30/",
+              ".*",
+              false,
+              ".*",
+              true); // fileNameRegex, tRecursive, pathRegex, tDirectoriesToo
+      results = table.dataToString();
+      expected =
+          "directory,name,lastModified,size\n"
+              + "s3://nasanex/NEX-DCP30/,,,\n"
+              + "s3://nasanex/NEX-DCP30/,doi.txt,1380418295000,35\n"
+              + "s3://nasanex/NEX-DCP30/,nex-dcp30-s3-files.json,1473288687000,2717227\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/,,,\n"
+              + "s3://nasanex/NEX-DCP30/CONTRIB/,,,\n"
+              + "s3://nasanex/NEX-DCP30/NEX-quartile/,,,\n";
+      Test.ensureEqual(results, expected, "results=\n" + results);
+
+      // !recursive and !dirToo
+      table =
+          FileVisitorDNLS.oneStep(
+              "s3://nasanex",
+              ".*",
+              false,
+              ".*",
+              false); // fileNameRegex, tRecursive, pathRegex, tDirectoriesToo
+      results = table.dataToString();
+      expected = "directory,name,lastModified,size\n";
+      Test.ensureEqual(results, expected, "results=\n" + results);
+
+      // !recursive and !dirToo
+      table =
+          FileVisitorDNLS.oneStep(
+              "s3://nasanex/NEX-DCP30/",
+              ".*",
+              false,
+              ".*",
+              false); // fileNameRegex, tRecursive, pathRegex, tDirectoriesToo
+      results = table.dataToString();
+      expected =
+          "directory,name,lastModified,size\n"
+              + "s3://nasanex/NEX-DCP30/,doi.txt,1380418295000,35\n"
+              + "s3://nasanex/NEX-DCP30/,nex-dcp30-s3-files.json,1473288687000,2717227\n";
+      Test.ensureEqual(results, expected, "results=\n" + results);
+
+      // recursive and dirToo
+      table = FileVisitorDNLS.oneStep(parent, ".*\\.nc", true, pathRegex, true);
+      results = table.dataToString();
+      expected =
+          "directory,name,lastModified,size\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/,,,\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,,,\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_200601-201012.nc,1380652638000,1368229240\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_201101-201512.nc,1380649780000,1368487462\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_201601-202012.nc,1380651065000,1368894133\n";
+      if (expected.length() > results.length()) String2.log("results=\n" + results);
+      Test.ensureEqual(results.substring(0, expected.length()), expected, "results=\n" + results);
+
+      // recursive and !dirToo
+      table = FileVisitorDNLS.oneStep(parent, ".*\\.nc", true, pathRegex, false);
+      results = table.dataToString();
+      expected =
+          "directory,name,lastModified,size\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_200601-201012.nc,1380652638000,1368229240\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_201101-201512.nc,1380649780000,1368487462\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_201601-202012.nc,1380651065000,1368894133\n";
+      if (expected.length() > results.length()) String2.log("results=\n" + results);
+      Test.ensureEqual(results.substring(0, expected.length()), expected, "results=\n" + results);
+
+      // !recursive and dirToo
+      table = FileVisitorDNLS.oneStep(parent + child, ".*\\.nc", false, pathRegex, true);
+      results = table.dataToString();
+      expected =
+          "directory,name,lastModified,size\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,,,\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_200601-201012.nc,1380652638000,1368229240\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_201101-201512.nc,1380649780000,1368487462\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_201601-202012.nc,1380651065000,1368894133\n";
+      if (expected.length() > results.length()) String2.log("results=\n" + results);
+      Test.ensureEqual(results.substring(0, expected.length()), expected, "results=\n" + results);
+
+      // !recursive and !dirToo
+      table = FileVisitorDNLS.oneStep(parent + child, ".*\\.nc", false, pathRegex, false);
+      results = table.dataToString();
+      expected =
+          "directory,name,lastModified,size\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_200601-201012.nc,1380652638000,1368229240\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_201101-201512.nc,1380649780000,1368487462\n"
+              + "s3://nasanex/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/,tasmin_amon_BCSD_rcp26_r1i1p1_CONUS_bcc-csm1-1_201601-202012.nc,1380651065000,1368894133\n";
+      if (expected.length() > results.length()) String2.log("results=\n" + results);
+      Test.ensureEqual(results.substring(0, expected.length()), expected, "results=\n" + results);
+    }
+
+    // set region property
+    System.setProperty("aws.region", "us-east-1");
+    // recursive and dirToo
+    // reallyVerbose = true;
+    // debugMode = true;
+    parent = "s3://noaa-goes17/ABI-L1b-RadC/2018/338/";
+    pathRegex = ".*";
+    table = FileVisitorDNLS.oneStep(parent, ".*\\.nc", true, pathRegex, true);
+    results = table.dataToString();
+    expected =
+        "directory,name,lastModified,size\n"
+            + "s3://noaa-goes17/ABI-L1b-RadC/2018/338/,,,\n"
+            + "s3://noaa-goes17/ABI-L1b-RadC/2018/338/00/,,,\n"
+            + "s3://noaa-goes17/ABI-L1b-RadC/2018/338/00/,OR_ABI-L1b-RadC-M3C01_G17_s20183380002190_e20183380004563_c20183380004595.nc,1582123265000,12524368\n"
+            + "s3://noaa-goes17/ABI-L1b-RadC/2018/338/00/,OR_ABI-L1b-RadC-M3C01_G17_s20183380007190_e20183380009563_c20183380009597.nc,1582123265000,12357541\n"
+            + "s3://noaa-goes17/ABI-L1b-RadC/2018/338/00/,OR_ABI-L1b-RadC-M3C01_G17_s20183380012190_e20183380014503_c20183380014536.nc,1582123255000,12187253\n";
+
+    if (expected.length() > results.length()) String2.log("results=\n" + results);
+    Test.ensureEqual(
+        results.substring(0, expected.length()),
+        expected,
+        "results=\n" + results.substring(0, 1000));
+
+    String2.log("\n*** FileVisitorDNLS.testAWSS3 finished.");
+  }
+
   /**
-   * This tests this class with Amazon AWS S3 file system and reading all from a big directory. Your
-   * S3 credentials must be in <br>
-   * ~/.aws/credentials on Linux, OS X, or Unix <br>
-   * C:\Users\USERNAME\.aws\credentials on Windows See
+   * This tests this class with Amazon AWS S3 file system and reading all from a big directory. It
+   * can use anonymous credtentials.
    * https://docs.aws.amazon.com/AmazonS3/latest/dev/UsingMetadata.html See
    * https://docs.aws.amazon.com/AmazonS3/latest/dev/UsingBucket.html See
    * https://docs.aws.amazon.com/AmazonS3/latest/dev/ListingKeysHierarchy.html See
    * https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/setup.html#setup-credentials
    */
   @org.junit.jupiter.api.Test
-  @TagAWS
   void testBigAWSS3() throws Throwable {
     // String2.log("\n*** FileVisitorDNLS.testBigAWSS3");
 
     // verbose = true;
     // debugMode = true;
     Table table;
-    long time;
-    int n;
     String results, expected;
     // this works in browser: http://nasanex.s3.us-west-2.amazonaws.com
     // the full parent here doesn't work in a browser.
@@ -550,7 +701,6 @@ class FileVisitorDNLSTests {
     // See https://docs.aws.amazon.com/AmazonS3/latest/dev/ListingKeysHierarchy.html
     String parent =
         "https://nasanex.s3.us-west-2.amazonaws.com/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/";
-    String child = "CONUS/";
     String pathRegex = null;
     String fullResults = null;
 
@@ -605,14 +755,12 @@ class FileVisitorDNLSTests {
    * https://docs.aws.amazon.com/sdk-for-java/v1/developer-guide/credentials.html#credentials-file-format
    */
   @org.junit.jupiter.api.Test
-  @TagAWS
+  @TagDisabledAWS
   void testPrivateAWSS3() throws Throwable {
     // String2.log("\n*** FileVisitorDNLS.testPrivateAWSS3");
 
     // verbose = true;
     Table table;
-    long time;
-    int n;
     String results, expected;
     // 2021-04-16 created a bucket:
     // log into AWS console as root (or IAM?)
@@ -740,7 +888,7 @@ class FileVisitorDNLSTests {
 
   /** This tests Hyrax-related methods. */
   @org.junit.jupiter.api.Test
-  @TagExternalOther
+  @TagDisabledExternalOther
   void testHyrax() throws Throwable {
     // String2.log("\n*** FileVisitorDNLS.testHyrax()\n");
     // reallyVerbose = true;
@@ -780,7 +928,7 @@ class FileVisitorDNLSTests {
             lastModified,
             size);
     expected =
-        "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: https://podaac-opendap.jpl.nasa.gov/opendap/allData/ccmp/L3.5a/monthly/flk/testInvalidUrl/contents.html\n";
+        "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: https://podaac-opendap.jpl.nasa.gov/opendap/allData/ccmp/L3.5a/monthly/flk/testInvalidUrl/contents.html\n";
     Test.ensureEqual(results.substring(0, expected.length()), expected, "results=\n" + results);
 
     // test addToHyraxUrlList
@@ -941,7 +1089,7 @@ class FileVisitorDNLSTests {
 
   /** This tests Hyrax-related methods with the JPL MUR dataset. */
   @org.junit.jupiter.api.Test
-  @TagExternalOther
+  @TagDisabledExternalOther
   void testHyraxMUR() throws Throwable {
     // String2.log("\n*** FileVisitorDNLS.testHyraxMUR()\n");
     // reallyVerbose = true;
@@ -953,8 +1101,6 @@ class FileVisitorDNLSTests {
     boolean recursive = true;
     String pathRegex = ".*/v4\\.1/2018/(|01./)"; // for test, just get 01x dirs/files. Read regex:
     // "(|2018/(|/[0-9]{3}/))";
-    boolean dirsToo = false;
-    StringArray childUrls = new StringArray();
 
     // test via oneStep -- no dirs
     Table table = FileVisitorDNLS.oneStep(url, fileNameRegex, recursive, pathRegex, false);
@@ -980,7 +1126,7 @@ class FileVisitorDNLSTests {
   /** This tests GPCP. */
   @org.junit.jupiter.api.Test
   @TagSlowTests
-  @TagMissingDataset // Data temporarily unavailable at NCEI due to Hurricane Helene impacts
+  @TagDisabledMissingDataset // Data temporarily unavailable at NCEI due to Hurricane Helene impacts
   void testGpcp() throws Throwable {
     String2.log("\n*** FileVisitorDNLS.testGpcp()\n");
 
@@ -1042,7 +1188,7 @@ class FileVisitorDNLSTests {
 
   /** This tests the ERSST directory. */
   @org.junit.jupiter.api.Test
-  @TagExternalOther
+  @TagDisabledExternalOther
   void testErsst() throws Throwable {
     String2.log("\n*** FileVisitorDNLS.testErsst()\n");
     Table table = FileVisitorDNLS.makeEmptyTable();
@@ -1180,7 +1326,7 @@ class FileVisitorDNLSTests {
    * ./FileVisitorDNLS.sh /u00/satellite/MUR41/anom/1day/ ....0401.\*
    */
   @org.junit.jupiter.api.Test
-  @TagLargeFiles
+  @TagDisabledLargeFiles
   void testSymbolicLinks() throws Throwable {
     // String2.log("\n*** FileVisitorDNLS.testSymbolicLinks()");
     // boolean oDebugMode = debugMode;
@@ -1300,16 +1446,11 @@ class FileVisitorDNLSTests {
 
   /** This tests a WAF-related (Web Accessible Folder) methods on an ERDDAP "files" directory. */
   @org.junit.jupiter.api.Test
-  @TagMissingFile // DNS Failure 503 (might come back)
+  @TagDisabledMissingFile // DNS Failure 503 (might come back)
   void testInteractiveErddapFilesWAF() throws Throwable {
     String2.log("\n*** FileVisitorDNLS.testInteractiveErddapFilesWAF()\n");
     // test with trailing /
     // This also tests redirect to https!
-    String url = "https://coastwatch.pfeg.noaa.gov/erddap/files/fedCalLandings/";
-    String tFileNameRegex = "194\\d\\.nc";
-    boolean tRecursive = true;
-    String tPathRegex = ".*/(3|4)/.*";
-    boolean tDirsToo = true;
     Table table = FileVisitorDNLS.makeEmptyTable();
     StringArray dirs = (StringArray) table.getColumn(0);
     StringArray names = (StringArray) table.getColumn(1);
@@ -1455,7 +1596,7 @@ class FileVisitorDNLSTests {
             + "/testMakeTgz.tar.gz";
     // try {
     FileVisitorDNLS.makeTgz(dataDir, ".*", true, ".*", tgzName);
-    // Test.displayInBrowser("file://" + tgzName); //works with .tar.gz, not .tgz
+    // TestUtil.displayInBrowser("file://" + tgzName); //works with .tar.gz, not .tgz
     // String2.pressEnterToContinue("Are the contents of the .tar.gz file okay?");
     // } catch (Throwable t) {
     // String2.pressEnterToContinue(MustBe.throwableToString(t));

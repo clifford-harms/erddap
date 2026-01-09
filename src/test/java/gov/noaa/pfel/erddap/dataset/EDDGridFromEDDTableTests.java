@@ -7,8 +7,8 @@ import gov.noaa.pfel.coastwatch.util.SSR;
 import gov.noaa.pfel.erddap.GenerateDatasetsXml;
 import gov.noaa.pfel.erddap.util.EDStatic;
 import org.junit.jupiter.api.BeforeAll;
-import tags.TagLocalERDDAP;
-import tags.TagMissingDataset;
+import tags.TagDisabledLocalERDDAP;
+import tags.TagDisabledMissingDataset;
 import testDataset.EDDTestDataset;
 import testDataset.Initialization;
 
@@ -210,12 +210,12 @@ class EDDGridFromEDDTableTests {
 
   /** testBasic */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // missing nmspWcosAdcpD/BAY
+  @TagDisabledMissingDataset // missing nmspWcosAdcpD/BAY
   void testBasic() throws Throwable {
     // String2.log("\n*** EDDGridFromEDDTable.testBasic\n");
     // testVerboseOn();
-    String name, tName, query, results, expected, error;
-    String testDir = EDStatic.fullTestCacheDirectory;
+    String tName, results, expected;
+    String testDir = EDStatic.config.fullTestCacheDirectory;
     int po;
     int language = 0;
     EDDGrid edd = (EDDGrid) EDDTestDataset.gettestGridFromTable();
@@ -727,13 +727,9 @@ class EDDGridFromEDDTableTests {
    * This tests the /files/ "files" system. This requires testGridFromTable in the localhost ERDDAP.
    */
   @org.junit.jupiter.api.Test
-  @TagLocalERDDAP
+  @TagDisabledLocalERDDAP
   void testFiles() throws Throwable {
-
-    // String2.log("\n*** EDDGridFromEDDTable.testFiles()\n");
-    String tDir = EDStatic.fullTestCacheDirectory;
-    String dapQuery, tName, start, query, results, expected;
-    int po;
+    String results, expected;
 
     try {
       // get /files/datasetID/.csv
@@ -788,7 +784,7 @@ class EDDGridFromEDDTableTests {
         results = e.toString();
       }
       expected =
-          "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: http://localhost:8080/cwexperimental/files/gibberish/\n"
+          "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: http://localhost:8080/cwexperimental/files/gibberish/\n"
               + "(Error {\n"
               + "    code=404;\n"
               + "    message=\"Not Found: Currently unknown datasetID=gibberish\";\n"
@@ -804,7 +800,7 @@ class EDDGridFromEDDTableTests {
         results = e.toString();
       }
       expected =
-          "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: http://localhost:8080/cwexperimental/files/testGridFromTable/gibberish/\n"
+          "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: http://localhost:8080/cwexperimental/files/testGridFromTable/gibberish/\n"
               + "(Error {\n"
               + "    code=404;\n"
               + "    message=\"Not Found: Resource not found: directory=gibberish/\";\n"
@@ -820,7 +816,7 @@ class EDDGridFromEDDTableTests {
         results = e.toString();
       }
       expected =
-          "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: http://localhost:8080/cwexperimental/files/testGridFromTable/gibberish.csv\n"
+          "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: http://localhost:8080/cwexperimental/files/testGridFromTable/gibberish.csv\n"
               + "(Error {\n"
               + "    code=404;\n"
               + "    message=\"Not Found: File not found: gibberish.csv .\";\n"
@@ -836,7 +832,7 @@ class EDDGridFromEDDTableTests {
         results = e.toString();
       }
       expected =
-          "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: http://localhost:8080/cwexperimental/files/testGridFromTable/2005/gibberish.csv\n"
+          "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: http://localhost:8080/cwexperimental/files/testGridFromTable/2005/gibberish.csv\n"
               + "(Error {\n"
               + "    code=404;\n"
               + "    message=\"Not Found: File not found: gibberish.csv .\";\n"

@@ -1,12 +1,11 @@
 package gov.noaa.pfel.coastwatch.util;
 
 import com.cohort.array.StringArray;
+import com.cohort.util.File2;
 import com.cohort.util.String2;
 import com.cohort.util.Test;
-import gov.noaa.pfel.erddap.util.EDStatic;
 import org.junit.jupiter.api.BeforeAll;
-import tags.TagAWS;
-import tags.TagExternalOther;
+import tags.TagDisabledExternalOther;
 import testDataset.Initialization;
 
 class FileVisitorSubdirTests {
@@ -22,9 +21,8 @@ class FileVisitorSubdirTests {
     // String2.log("\n*** FileVisitorSubdir.testLocal");
     // verbose = true;
     String contextDir =
-        EDStatic.getWebInfParentDirectory().replace('\\', '/'); // with / separator and / at the end
+        File2.getWebInfParentDirectory().replace('\\', '/'); // with / separator and / at the end
     StringArray alps;
-    long time;
 
     // test forward slashes
     alps =
@@ -53,20 +51,13 @@ class FileVisitorSubdirTests {
     String2.log("\n*** FileVisitorSubdir.testLocal finished.");
   }
 
-  /**
-   * This tests an Amazon AWS S3 file system. Your S3 credentials must be in <br>
-   * ~/.aws/credentials on Linux, OS X, or Unix <br>
-   * C:\Users\USERNAME\.aws\credentials on Windows See
-   * https://docs.aws.amazon.com/sdk-for-java/?id=docs_gateway#aws-sdk-for-java,-version-1 .
-   */
+  /** This tests an Amazon AWS S3 file system. It can use anonymous credentials. */
   @org.junit.jupiter.api.Test
-  @TagAWS
   void testAWSS3() throws Throwable {
     // String2.log("\n*** FileVisitorSubdir.testAWSS3");
 
     // verbose = true;
     StringArray alps;
-    long time;
 
     alps =
         FileVisitorSubdir.oneStep(
@@ -82,14 +73,13 @@ class FileVisitorSubdirTests {
   }
 
   /** This tests a WAF and pathRegex. */
-  @TagExternalOther
+  @TagDisabledExternalOther
   @org.junit.jupiter.api.Test
   void testWAF() throws Throwable {
     // String2.log("\n*** FileVisitorSubdir.testWAF");
 
     // verbose = true;
     StringArray alps;
-    long time;
     try {
 
       alps =
@@ -109,7 +99,7 @@ class FileVisitorSubdirTests {
 
       String2.log("\n*** FileVisitorSubdir.testWAF finished.");
     } catch (Exception e) {
-      // Test.knownProblem(
+      // TestUtil.knownProblem(
       // "2020-08-03 New 'directory' in new InPort system isn't a directory but a web
       // page with other info.", e);
     }

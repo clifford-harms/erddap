@@ -5,13 +5,13 @@
 package com.cohort.util;
 
 import com.google.common.collect.ImmutableList;
+import com.google.errorprone.annotations.MustBeClosed;
+import gov.noaa.pfel.erddap.util.EDStatic;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -24,11 +24,15 @@ import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -38,6 +42,10 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
 import org.apache.commons.compress.compressors.z.ZCompressorInputStream;
+import org.apache.commons.io.input.ProxyInputStream;
+import software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
@@ -294,9 +302,6 @@ public class File2 {
 
   private static String tempDirectory; // lazy creation by getSystemTempDirectory
 
-  private static ConcurrentHashMap<String, S3Client> s3ClientMap =
-      new ConcurrentHashMap<String, S3Client>();
-
   public static String getClassPath() {
     String find = "/com/cohort/util/String2.class";
     // use this.getClass(), not ClassLoader.getSystemResource (which fails in Tomcat)
@@ -352,6 +357,10 @@ public class File2 {
       webInfParentDirectory = lookupWebInfParentDirectory();
     }
     return webInfParentDirectory;
+  }
+
+  public static String getRefDirectory() {
+    return getWebInfParentDirectory() + "WEB-INF/ref/";
   }
 
   public static void setWebInfParentDirectory(String webInfParentDir) {
@@ -527,64 +536,65 @@ public class File2 {
    *     won't throw an exception.
    */
   public static boolean delete(String fullName) {
-    // This can have problems if another thread is reading the file, so try repeatedly.
-    // Unlike other places, this is often part of delete/rename,
-    //  so we want to know when it is done ASAP.
     int maxAttempts = String2.OSIsWindows ? 11 : 4;
+    Path path = Paths.get(fullName);
     for (int attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        File file = new File(fullName);
-        if (!file.exists())
-          return attempt > 1; // if attempt=1, nothing to delete; if attempt>1, there was something
-        // I think Linux deletes no matter what.
-        // I think Windows won't delete file if in use by another thread or pending action(?).
-        boolean result = file.delete();
-        file = null; // don't hang on to it
+        // Files.deleteIfExists() returns:
+        //   true: if the file existed and was deleted.
+        //   false: if the file did not exist.
+        //   throws FileSystemException: if file exists but is locked.
+        //   throws NoSuchFileException: if file doesn't exist (e.g., in a race)
+        boolean result = Files.deleteIfExists(path);
+
         if (result) {
-          // take it at its word (file has been or will soon be deleted)
-          // In Windows, file may continue to be isFile() for a short time.
+          // Successfully deleted
           return true;
         } else {
-          // 2009-02-16 I had wierd problems on Windows with File2.delete not deleting when it
-          // should be able to.
-          // 2011-02-18 problem comes and goes (varies from run to run), but still around.
-          // Windows often sets result=false on first attempt in some of my unit tests.
-          // Notably, when creating cwwcNDBCMet on local erddap.
-          // I note (from http://bugs.sun.com/bugdatabase/view_bug.do?bug_id=4045014)
-          //  that Win (95?) won't delete an open file, but solaris will.
-          //  But I think the files I'm working with have been closed.
-          // Solution? call Math2.gc instead of Math2.sleep
-          if (attempt == maxAttempts) {
-            String2.log(
-                String2.ERROR
-                    + ": File2.delete was "
-                    + UNABLE_TO_DELETE
-                    + " "
-                    + fullName
-                    + "\n"
-                    + MustBe.getStackTrace());
-            return result;
-          }
-          String2.log(
-              "WARNING #"
-                  + attempt
-                  + ": File2.delete is having trouble. It will try again to delete "
-                  + fullName
-              // + "\n" + MustBe.stackTrace()
-              );
-          if (attempt % 4 == 1)
-            // The problem might be that something needs to be gc'd.
-            Math2.gcAndWait(
-                "File2.delete (before retry)"); // By experiment, gc works better than sleep.
-          else Math2.sleep(1000);
+          // File did not exist.
+          // If attempt 1, it never existed, so return false (nothing deleted).
+          // If attempt > 1, a previous attempt failed but the file is
+          // now gone, so it *was* successfully deleted (just not on this pass).
+          return attempt > 1;
         }
+
+      } catch (NoSuchFileException e) {
+        // File doesn't exist. Same logic as 'result = false'.
+        return attempt > 1;
+
+      } catch (FileSystemException e) {
+        // This is the key case: The file exists but is locked.
+        // We must retry.
+        if (attempt == maxAttempts) {
+          String2.log(
+              String2.ERROR
+                  + ": File2.delete was "
+                  + UNABLE_TO_DELETE
+                  + " "
+                  + fullName
+                  + "\n"
+                  + MustBe.throwableToString(e)); // Log the specific nio exception
+          return false;
+        }
+        String2.log(
+            "WARNING #"
+                + attempt
+                + ": File2.delete (nio) is having trouble. It will try again to delete "
+                + fullName
+            // + "\n" + MustBe.stackTrace()
+            );
+        if (attempt % 4 == 1)
+          // The problem might be that something needs to be gc'd.
+          Math2.gcAndWait(
+              "File2.delete (before retry)"); // By experiment, gc works better than sleep.
+        else Math2.sleep(1000);
 
       } catch (Exception e) {
         if (verbose) String2.log(MustBe.throwable("File2.delete(" + fullName + ")", e));
         return false;
       }
     }
-    return false; // won't get here
+    return false;
   }
 
   /**
@@ -662,37 +672,37 @@ public class File2 {
       // String2.log(">> File2.deleteIfOld dir=" + dir + " nFiles=" + files.length);
       int nRemain = 0;
       int nDir = 0;
-      for (int i = 0; i < files.length; i++) {
+      for (File value : files) {
         // String2.log(">> File2.deleteIfOld files[" + i + "]=" + files[i].getAbsolutePath());
         try {
-          if (files[i].isFile()) {
-            if (files[i].lastModified() < time) {
-              if (!files[i].delete()) {
+          if (value.isFile()) {
+            if (value.lastModified() < time) {
+              if (!value.delete()) {
                 // unable to delete
-                String2.log(msg + files[i].getCanonicalPath());
+                String2.log(msg + value.getCanonicalPath());
                 nRemain = -1;
               }
             } else if (nRemain != -1) { // once nRemain is -1, it isn't changed
               nRemain++;
             }
-          } else if (recursive && files[i].isDirectory()) {
+          } else if (recursive && value.isDirectory()) {
             nDir++;
             int tnRemain =
-                deleteIfOld(files[i].getAbsolutePath(), time, recursive, deleteEmptySubdirectories);
+                deleteIfOld(value.getAbsolutePath(), time, recursive, deleteEmptySubdirectories);
             // String2.log(">> File2.deleteIfOld might delete this dir. tnRemain=" + tnRemain);
             if (tnRemain == -1) nRemain = -1;
             else {
               if (nRemain != -1) // once nRemain is -1, it isn't changed
               nRemain += tnRemain;
               if (tnRemain == 0 && deleteEmptySubdirectories) {
-                files[i].delete();
+                value.delete();
               }
             }
           }
         } catch (Exception e) {
           try {
             nRemain = -1;
-            String2.log(msg + files[i].getCanonicalPath());
+            String2.log(msg + value.getCanonicalPath());
           } catch (Exception e2) {
           }
         }
@@ -730,12 +740,11 @@ public class File2 {
     // https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/examples-s3-objects.html#delete-object
     String bro[] = String2.parseAwsS3Url(awsUrl);
     if (bro == null) return false;
-    try {
-      getS3Client(bro[1])
-          .deleteObject(DeleteObjectRequest.builder().bucket(bro[0]).key(bro[2]).build());
+    try (S3Client s3Client = getS3Client(bro[1])) {
+      s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bro[0]).key(bro[2]).build());
       return true;
     } catch (Exception e) {
-      String2.log("Caught exception while deleting " + awsUrl + " : " + e.toString());
+      String2.log("Caught exception while deleting " + awsUrl + " : " + e);
       return false;
     }
     // even with response, no easy way to determine if successfull
@@ -755,71 +764,81 @@ public class File2 {
   }
 
   /**
-   * This renames the specified file. If the fullNewName file already exists, it will be deleted
-   * before the renaming. The files must be in the same directory.
+   * This renames the specified file. If the fullNewName file already exists, it will be atomically
+   * replaced. The files must be in the same directory.
    *
    * @param fullOldName the complete old name of the file
    * @param fullNewName the complete new name of the file
-   * @throws RuntimeException if trouble
+   * @throws RuntimeException if the rename operation fails
    */
   public static void rename(String fullOldName, String fullNewName) throws RuntimeException {
-    File oldFile = new File(fullOldName);
-    if (!oldFile.isFile())
-      throw new RuntimeException(
-          "Unable to rename\n"
-              + fullOldName
-              + " to\n"
-              + fullNewName
-              + "\nbecause source file doesn't exist.");
+    Path sourcePath = Paths.get(fullOldName);
+    Path targetPath = Paths.get(fullNewName);
 
-    // delete any existing file with destination name
-    File newFile = new File(fullNewName);
-    if (newFile.isFile()) {
-      // It may try a few times.
-      // Since we know file exists, !delete really means it couldn't be deleted; take result at its
-      // word.
-      if (!delete(fullNewName))
+    // Configuration for the retry loop
+    int maxRetries = 5;
+    long delayInMillis = 1000;
+
+    for (int attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        Files.move(sourcePath, targetPath, StandardCopyOption.REPLACE_EXISTING);
+        return; // Done
+
+      } catch (NoSuchFileException e) {
+        // If the source file doesn't exist, retrying won't help.
+        // Fail fast.
         throw new RuntimeException(
             "Unable to rename\n"
                 + fullOldName
                 + " to\n"
                 + fullNewName
-                + "\nbecause "
-                + UNABLE_TO_DELETE
-                + " an existing file with destinationName.");
+                + "\nbecause source file doesn't exist.",
+            e);
 
-      // In Windows, file may be isFile() for a short time. Give it time to delete.
-      if (String2.OSIsWindows)
-        Math2.sleep(Math2.shortSleep); // if Windows: encourage successful file deletion
+      } catch (FileSystemException e) {
+        // This is the exception we expect for a file lock.
+        if (attempt < maxRetries - 1) {
+          // This is not the last attempt, so we wait and try again.
+          long thisDelay = delayInMillis * attempt;
+          String2.log(
+              "Attempt "
+                  + (attempt + 1)
+                  + "/"
+                  + maxRetries
+                  + " failed: "
+                  + e.getMessage()
+                  + ". File may be locked. Retrying in "
+                  + (thisDelay / 1000)
+                  + " sec...");
+          // Wait for the specified delay
+          Math2.gc("File2.rename", thisDelay);
+        } else {
+          // This was the last attempt. We give up and throw the exception.
+          String2.log("All " + maxRetries + " attempts failed.");
+          throw new RuntimeException(
+              "Unable to rename (after "
+                  + maxRetries
+                  + " attempts)\n"
+                  + fullOldName
+                  + " to\n"
+                  + fullNewName
+                  + "\nLast Reason: "
+                  + e.getMessage(),
+              e);
+        }
+
+      } catch (IOException e) {
+        // Handle any other unexpected I/O errors by failing fast.
+        throw new RuntimeException(
+            "Unable to rename\n"
+                + fullOldName
+                + " to\n"
+                + fullNewName
+                + "\nUnexpected IO Reason: "
+                + e.getMessage(),
+            e);
+      }
     }
-    // rename
-    if (oldFile.renameTo(newFile)) return;
-
-    // failed? give it a second try. This fixed a problem in a test on Windows.
-    // The problem might be that something needs to be gc'd.
-    Math2.gcAndWait("File2.rename (before retry)");
-    if (oldFile.renameTo(newFile)) return;
-
-    // This is a bad idea, but its better than datasets failing to load.
-    try {
-      Thread.sleep(5000);
-    } catch (InterruptedException e) {
-      String2.log("Was sleeping to allow file handles time to free, but got interrupted.");
-    }
-    Math2.gcAndWait("File2.rename (before retry)");
-
-    if (oldFile.renameTo(newFile)) return;
-
-    if (!oldFile.canWrite()) {
-      throw new RuntimeException(
-          "Unable to rename\n"
-              + fullOldName
-              + " to\n"
-              + fullNewName
-              + "\nbecause the source file is not writable.");
-    }
-
-    throw new RuntimeException("Unable to rename\n" + fullOldName + " to\n" + fullNewName);
   }
 
   /**
@@ -926,10 +945,11 @@ public class File2 {
         return file.length();
       } else {
         // isAwsS3Url
-        return getS3Client(bro[1])
-            .headObject(HeadObjectRequest.builder().bucket(bro[0]).key(bro[2]).build())
-            .contentLength()
-            .longValue();
+        try (S3Client s3Client = getS3Client(bro[1])) {
+          return s3Client
+              .headObject(HeadObjectRequest.builder().bucket(bro[0]).key(bro[2]).build())
+              .contentLength();
+        }
       }
     } catch (NoSuchKeyException nske) { // if aws key/object doesn't exist
       return -1;
@@ -954,10 +974,12 @@ public class File2 {
         return file.lastModified();
       } else {
         // isAwsS3Url
-        return getS3Client(bro[1])
-            .headObject(HeadObjectRequest.builder().bucket(bro[0]).key(bro[2]).build())
-            .lastModified()
-            .toEpochMilli();
+        try (S3Client s3Client = getS3Client(bro[1])) {
+          return s3Client
+              .headObject(HeadObjectRequest.builder().bucket(bro[0]).key(bro[2]).build())
+              .lastModified()
+              .toEpochMilli();
+        }
       }
 
     } catch (Exception e) {
@@ -1043,19 +1065,6 @@ public class File2 {
     int po = fullName.lastIndexOf('/');
     if (po < 0) po = fullName.lastIndexOf('\\');
     return po > 0 ? fullName.substring(0, po + 1) : "";
-  }
-
-  /**
-   * This returns the current directory (with the proper separator at the end).
-   *
-   * @return the current directory (with the proper separator at the end)
-   */
-  public static String getCurrentDirectory() {
-    String dir = System.getProperty("user.dir");
-
-    if (!dir.endsWith(File.separator)) dir += File.separator;
-
-    return dir;
   }
 
   /**
@@ -1148,31 +1157,16 @@ public class File2 {
    * @param region
    * @return an S3Client
    */
+  @MustBeClosed
   public static S3Client getS3Client(String region) {
-    // This code is based on
-    // https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/examples-s3-objects.html#list-object
-    //  was v1.1 https://docs.aws.amazon.com/AmazonS3/latest/dev/ListingObjectKeysUsingJava.html
-    // Yes, S3Client is thread safe and reuse is encouraged.
-    //  Notably, the same ssl connection is reused if requests close together in time (so more
-    // efficient).
-    //  see https://github.com/aws/aws-sdk-cpp/issues/266
-    S3Client s3Client = s3ClientMap.get(region);
-    if (s3Client == null) {
-      // I'm not being super careful with concurrency here because 2 initial
-      //  simultaneous calls for the same region are unlikely and it doesn't
-      //  matter if 2 are made initially (and only 1 kept ultimately).
-      // Presumably, this throws exceptions if trouble (eg unknown/invalid region).
-      // Presumably, the s3Client is smart enough to fix itself if there is trouble
-      //  (or there's nothing to fix since it's just a specification).
-      s3Client =
-          S3Client.builder()
-              // was .credentials(ProfileCredentialsProvider.create()) //now it uses default
-              // credentials
-              .region(Region.of(region))
-              .build();
-      s3ClientMap.put(region, s3Client);
+    AwsCredentialsProvider credentialsProvider = DefaultCredentialsProvider.builder().build();
+    if (EDStatic.config.useAwsAnonymous) {
+      credentialsProvider = AnonymousCredentialsProvider.create();
     }
-    return s3Client;
+    return S3Client.builder()
+        .credentialsProvider(credentialsProvider)
+        .region(Region.of(region))
+        .build();
   }
 
   /**
@@ -1194,16 +1188,16 @@ public class File2 {
    * @return a buffered InputStream from a file or S3 URL, ready to read firstByte.
    * @throws Exception if trouble
    */
+  @SuppressWarnings("MustBeClosed")
   public static BufferedInputStream getBufferedInputStream(
       String fullFileName, long firstByte, long lastByte) throws Exception {
-    String ext = getExtension(fullFileName); // if e.g., .tar.gz, this returns .gz
 
     // is it an AWS S3 object?
     String bro[] = String2.parseAwsS3Url(fullFileName); // [bucket, region, objectKey]
     InputStream is = null;
     if (bro == null) {
       // no, it's a regular file
-      is = new FileInputStream(fullFileName);
+      is = Files.newInputStream(Paths.get(fullFileName));
       skipFully(is, firstByte);
     } else {
       // yes, it's an AWS S3 object. Get it.
@@ -1217,7 +1211,15 @@ public class File2 {
         // yes 'bytes=', not space. see
         // https://www.w3.org/Protocols/rfc2616/rfc2616-sec14.html#sec14.35
         builder.range("bytes=" + firstByte + "-" + (lastByte < 0 ? "" : "" + lastByte));
-      is = getS3Client(bro[1]).getObject(builder.build());
+      final S3Client s3Client = getS3Client(bro[1]);
+      is =
+          new ProxyInputStream(s3Client.getObject(builder.build())) {
+            @Override
+            public void close() throws IOException {
+              super.close();
+              s3Client.close();
+            }
+          };
     }
 
     // Buffer it.  Recommended by https://commons.apache.org/proper/commons-compress/examples.html
@@ -1263,8 +1265,8 @@ public class File2 {
       try {
         gzipIn = new GzipCompressorInputStream(is);
         tarIn = new TarArchiveInputStream(gzipIn);
-        TarArchiveEntry entry = tarIn.getNextTarEntry();
-        while (entry != null && entry.isDirectory()) entry = tarIn.getNextTarEntry();
+        TarArchiveEntry entry = tarIn.getNextEntry();
+        while (entry != null && entry.isDirectory()) entry = tarIn.getNextEntry();
         if (entry == null)
           throw new IOException(
               String2.ERROR + " while reading " + fullFileName + ": no file found in archive.");
@@ -1353,13 +1355,10 @@ public class File2 {
     // handle .Z (capital Z) specially first
     // This assumes Z files contain only 1 file.
     if (ext.equals(".Z")) {
-      FileOutputStream out = null;
-      ZCompressorInputStream zIn = null;
-      try {
-        out = new FileOutputStream(destDir);
-        zIn =
-            new ZCompressorInputStream(
-                new BufferedInputStream(new FileInputStream(sourceFullName)));
+      try (OutputStream out = Files.newOutputStream(Paths.get(destDir));
+          ZCompressorInputStream zIn =
+              new ZCompressorInputStream(
+                  new BufferedInputStream(Files.newInputStream(Paths.get(sourceFullName))))) {
         final byte[] buffer = new byte[1024];
         int n = 0;
         while (-1 != (n = zIn.read(buffer))) {
@@ -1367,13 +1366,6 @@ public class File2 {
         }
       } catch (Exception e) {
         throw e;
-      } finally {
-        if (out != null) {
-          out.close();
-        }
-        if (zIn != null) {
-          zIn.close();
-        }
       }
     }
 
@@ -1391,7 +1383,7 @@ public class File2 {
       try {
         gzipIn =
             new GzipCompressorInputStream(
-                new BufferedInputStream(new FileInputStream(sourceFullName)));
+                new BufferedInputStream(Files.newInputStream(Paths.get(sourceFullName))));
         tarIn = new TarArchiveInputStream(gzipIn);
         ArchiveEntry entry;
         while ((entry = tarIn.getNextEntry()) != null) {
@@ -1406,7 +1398,9 @@ public class File2 {
           } else {
             int count;
             byte data[] = new byte[bufferSize];
-            FileOutputStream fos = new FileOutputStream(newFile(destDir, entry.getName()), false);
+            OutputStream fos =
+                Files.newOutputStream(
+                    newFile(destDir, entry.getName()).toPath(), StandardOpenOption.CREATE);
             try (BufferedOutputStream dest = new BufferedOutputStream(fos, bufferSize)) {
               while ((count = tarIn.read(data, 0, bufferSize)) != -1) {
                 dest.write(data, 0, count);
@@ -1430,9 +1424,9 @@ public class File2 {
 
     } else if (ext.equals(".gz") || ext.equals(".gzip")) {
       try (GZIPInputStream gzipInputStream =
-          new GZIPInputStream(new FileInputStream(sourceFullName))) {
+          new GZIPInputStream(Files.newInputStream(Paths.get(sourceFullName)))) {
         File outputFile = new File(destDir, getFileNameWithoutExtension(sourceFullName));
-        try (FileOutputStream fileOutputStream = new FileOutputStream(outputFile)) {
+        try (OutputStream fileOutputStream = Files.newOutputStream(outputFile.toPath())) {
           byte[] buffer = new byte[1024];
           int len;
           while ((len = gzipInputStream.read(buffer)) > 0) {
@@ -1445,7 +1439,7 @@ public class File2 {
     } else if (ext.equals(".zip")) {
       // This can actually have multiple files.
       byte[] buffer = new byte[bufferSize];
-      ZipInputStream zis = new ZipInputStream(new FileInputStream(sourceFullName));
+      ZipInputStream zis = new ZipInputStream(Files.newInputStream(Paths.get(sourceFullName)));
       try {
         ZipEntry zipEntry = zis.getNextEntry();
         while (zipEntry != null) {
@@ -1462,7 +1456,7 @@ public class File2 {
             }
 
             // write file content
-            FileOutputStream fos = new FileOutputStream(newFile);
+            OutputStream fos = Files.newOutputStream(newFile.toPath());
             int len;
             while ((len = zis.read(buffer)) > 0) {
               fos.write(buffer, 0, len);
@@ -1479,25 +1473,15 @@ public class File2 {
       }
 
     } else if (ext.equals(".bz2")) {
-      OutputStream out = null;
-      BZip2CompressorInputStream bzIn = null;
 
-      try {
-        out = Files.newOutputStream(Paths.get(destDir));
-        bzIn =
-            new BZip2CompressorInputStream(
-                new BufferedInputStream(Files.newInputStream(Paths.get(sourceFullName))));
+      try (OutputStream out = Files.newOutputStream(Paths.get(destDir));
+          BZip2CompressorInputStream bzIn =
+              new BZip2CompressorInputStream(
+                  new BufferedInputStream(Files.newInputStream(Paths.get(sourceFullName))))) {
         final byte[] buffer = new byte[bufferSize];
         int n = 0;
         while (-1 != (n = bzIn.read(buffer))) {
           out.write(buffer, 0, n);
-        }
-      } finally {
-        if (out != null) {
-          out.close();
-        }
-        if (bzIn != null) {
-          bzIn.close();
         }
       }
     }
@@ -1602,10 +1586,8 @@ public class File2 {
     // declare the results variable: String results[] = {"", ""};
     // BufferedReader and results are declared outside try/catch so
     // that they can be accessed from within either try/catch block.
-    long time = System.currentTimeMillis();
-    BufferedReader br = getDecompressedBufferedFileReader(fileName, charset);
-    StringBuilder sb = new StringBuilder(8192);
-    try {
+    try (BufferedReader br = getDecompressedBufferedFileReader(fileName, charset)) {
+      StringBuilder sb = new StringBuilder(8192);
 
       // get the text from the file
       char buffer[] = new char[8192];
@@ -1613,11 +1595,6 @@ public class File2 {
       while ((nRead = br.read(buffer)) >= 0) // -1 = end-of-file
       sb.append(buffer, 0, nRead);
       return sb.toString();
-    } finally {
-      try {
-        br.close();
-      } catch (Exception e) {
-      }
     }
   }
 
@@ -1671,7 +1648,6 @@ public class File2 {
     // declare the results variable: String results[] = {"", ""};
     // BufferedReader and results are declared outside try/catch so
     // that they can be accessed from within either try/catch block.
-    long time = System.currentTimeMillis();
     BufferedReader br = null;
     String results[] = {"", ""};
     int errorIndex = 0;
@@ -1751,10 +1727,9 @@ public class File2 {
    * @return ArrayList with the lines from the file
    * @throws Exception if trouble
    */
-  public static ArrayList<String> readLinesFromFile(String fileName, String charset, int maxAttempt)
+  public static List<String> readLinesFromFile(String fileName, String charset, int maxAttempt)
       throws Exception {
 
-    long time = System.currentTimeMillis();
     BufferedReader bufferedReader = null;
     try {
       for (int i = 0; i < maxAttempt; i++) {
@@ -1766,7 +1741,7 @@ public class File2 {
           Math2.sleep(100);
         }
       }
-      ArrayList<String> al = new ArrayList();
+      ArrayList<String> al = new ArrayList<>();
       String s = bufferedReader.readLine();
       while (s != null) { // null = end-of-file
         al.add(s);
@@ -1793,32 +1768,26 @@ public class File2 {
    * @return ArrayList with the lines from the file
    * @throws Exception if trouble
    */
-  public static ArrayList<String> readLinesFromFile(
-      URL resourceFile, String charset, int maxAttempt) throws Exception {
+  public static List<String> readLinesFromFile(URL resourceFile, String charset, int maxAttempt)
+      throws Exception {
 
-    long time = System.currentTimeMillis();
-    BufferedReader bufferedReader = null;
-    try {
-      for (int i = 0; i < maxAttempt; i++) {
-        try {
-          InputStream is = getDecompressedBufferedInputStream(resourceFile);
-          bufferedReader = new BufferedReader(new InputStreamReader(is, charset));
-          break; // success
-        } catch (RuntimeException e) {
-          if (i == maxAttempt - 1) throw e;
-          Math2.sleep(100);
+    for (int i = 0; i < maxAttempt; i++) {
+      try (InputStream is = getDecompressedBufferedInputStream(resourceFile);
+          BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(is, charset))) {
+        ArrayList<String> al = new ArrayList<>();
+        String s = bufferedReader.readLine();
+        while (s != null) { // null = end-of-file
+          al.add(s);
+          s = bufferedReader.readLine();
         }
+        return al;
+      } catch (RuntimeException e) {
+        if (i == maxAttempt - 1) throw e;
+        Math2.sleep(100);
       }
-      ArrayList<String> al = new ArrayList();
-      String s = bufferedReader.readLine();
-      while (s != null) { // null = end-of-file
-        al.add(s);
-        s = bufferedReader.readLine();
-      }
-      return al;
-    } finally {
-      if (bufferedReader != null) bufferedReader.close();
     }
+
+    return null;
   }
 
   /*
@@ -1843,28 +1812,8 @@ public class File2 {
    * Creating a buffered FileWriter this way helps me check that charset is set. (Instead of the
    * default charset used by "new FileWriter()").
    */
-  public static BufferedWriter getBufferedFileWriter88591(String fullFileName) throws IOException {
-    return getBufferedFileWriter(fullFileName, ISO_8859_1_CHARSET);
-  }
-
-  /**
-   * Creating a buffered FileWriter this way helps me check that charset is set. (Instead of the
-   * default charset used by "new FileWriter()").
-   */
   public static BufferedWriter getBufferedFileWriterUtf8(String fullFileName) throws IOException {
     return getBufferedFileWriter(fullFileName, UTF_8_CHARSET);
-  }
-
-  /**
-   * Creating a buffered FileWriter this way helps me check that charset is set. (Instead of the
-   * default charset used by "new File(outputStream)").
-   *
-   * @param charset Must not be "" or null.
-   * @return the BufferedWriter
-   */
-  public static BufferedWriter getBufferedFileWriter(String fullFileName, String charset)
-      throws IOException {
-    return getBufferedFileWriter(fullFileName, Charset.forName(charset));
   }
 
   /**
@@ -1877,7 +1826,7 @@ public class File2 {
    */
   public static BufferedWriter getBufferedFileWriter(String fullFileName, Charset charset)
       throws IOException {
-    return getBufferedWriter(new FileOutputStream(fullFileName), charset);
+    return getBufferedWriter(Files.newOutputStream(Paths.get(fullFileName)), charset);
   }
 
   /**
@@ -1944,32 +1893,28 @@ public class File2 {
    * @param charset e.g., File2.ISO_8859_1 or File2.UTF_8
    * @return an error message (or "" if no error).
    */
-  public static String writeToFile(String fileName, String contents, String charset) {
+  public static String writeToFile(String fileName, String contents, Charset charset) {
     return lowWriteToFile(fileName, contents, charset, "\n", false);
   }
 
   public static String writeToFile88591(String fileName, String contents) {
-    return lowWriteToFile(fileName, contents, ISO_8859_1, "\n", false);
+    return lowWriteToFile(fileName, contents, StandardCharsets.ISO_8859_1, "\n", false);
   }
 
   public static String writeToFileUtf8(String fileName, String contents) {
-    return lowWriteToFile(fileName, contents, UTF_8, "\n", false);
+    return lowWriteToFile(fileName, contents, StandardCharsets.UTF_8, "\n", false);
   }
 
   /**
    * This is like writeToFile, but it appends the text if the file already exists. If the file
    * doesn't exist, it makes a new file.
    */
-  public static String appendFile(String fileName, String contents, String charset) {
+  public static String appendFile(String fileName, String contents, Charset charset) {
     return lowWriteToFile(fileName, contents, charset, "\n", true);
   }
 
-  public static String appendFile88591(String fileName, String contents) {
-    return lowWriteToFile(fileName, contents, ISO_8859_1, "\n", true);
-  }
-
   public static String appendFileUtf8(String fileName, String contents) {
-    return lowWriteToFile(fileName, contents, UTF_8, "\n", true);
+    return lowWriteToFile(fileName, contents, StandardCharsets.UTF_8, "\n", true);
   }
 
   /**
@@ -1988,7 +1933,7 @@ public class File2 {
    * @return an error message (or "" if no error).
    */
   private static String lowWriteToFile(
-      String fileName, String contents, String charset, String lineSeparator, boolean append) {
+      String fileName, String contents, Charset charset, String lineSeparator, boolean append) {
 
     // bufferedWriter and error are declared outside try/catch so
     // that they can be accessed from within either try/catch block.
@@ -1999,8 +1944,13 @@ public class File2 {
       // open the file
       // This uses a BufferedWriter wrapped around a FileWriter
       // to write the information to the file.
-      if (charset == null || charset.length() == 0) charset = ISO_8859_1;
-      bufferedWriter = getBufferedWriter(new FileOutputStream(fileName, append), charset);
+      if (charset == null) charset = StandardCharsets.ISO_8859_1;
+      bufferedWriter =
+          Files.newBufferedWriter(
+              Paths.get(fileName),
+              charset,
+              StandardOpenOption.CREATE,
+              append ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING);
 
       // convert \n to operating-system-specific lineSeparator
       if (!lineSeparator.equals("\n")) contents = String2.replaceAll(contents, "\n", lineSeparator);
@@ -2043,60 +1993,13 @@ public class File2 {
    * @throws Exception if trouble
    */
   public static String hexDump(String fullFileName, int nBytes) throws Exception {
-    InputStream fis = getDecompressedBufferedInputStream(fullFileName);
-    try {
+    try (InputStream fis = getDecompressedBufferedInputStream(fullFileName)) {
       nBytes = Math.min(nBytes, Math2.narrowToInt(length(fullFileName))); // max 2GB
       byte ba[] = new byte[nBytes];
       int bytesRead = 0;
       while (bytesRead < nBytes) bytesRead += fis.read(ba, bytesRead, nBytes - bytesRead);
       return String2.hexDump(ba);
-    } finally {
-      fis.close();
     }
-  }
-
-  /**
-   * This returns the byte# at which the two files are different (or -1 if same).
-   *
-   * @param fullFileName1
-   * @param fullFileName2
-   * @return byte# at which the two files are different (or -1 if same).
-   */
-  public static long whereDifferent(String fullFileName1, String fullFileName2) {
-
-    long length1 = length(fullFileName1);
-    long length2 = length(fullFileName2);
-    long length = Math.min(length1, length2);
-    InputStream bis1 = null, bis2 = null;
-    long po = 0;
-    try {
-      bis1 = getDecompressedBufferedInputStream(fullFileName1);
-      bis2 = getDecompressedBufferedInputStream(fullFileName2);
-      for (po = 0; po < length; po++) {
-        if (bis1.read() != bis2.read()) break;
-      }
-    } catch (Exception e) {
-      String2.log(
-          String2.ERROR
-              + " in whereDifferent(\n1:"
-              + fullFileName1
-              + "\n2:"
-              + fullFileName2
-              + "\n"
-              + MustBe.throwableToString(e));
-    }
-    try {
-      if (bis1 != null) bis1.close();
-    } catch (Exception e) {
-    }
-    try {
-      if (bis2 != null) bis2.close();
-    } catch (Exception e) {
-    }
-
-    if (po < length) return po;
-    if (length1 != length2) return length;
-    return -1;
   }
 
   /**
@@ -2148,10 +2051,10 @@ public class File2 {
     OutputStream out = null;
     boolean success = false;
     try {
-      out = new BufferedOutputStream(new FileOutputStream(destination));
+      out = new BufferedOutputStream(Files.newOutputStream(Paths.get(destination)));
       success = copy(source, out, first, last);
     } catch (Exception e) {
-      String2.log(String2.ERROR + " in File2.copy source=" + source + "\n" + e.toString());
+      String2.log(String2.ERROR + " in File2.copy source=" + source + "\n" + e);
     }
     try {
       if (out != null) out.close();
@@ -2169,43 +2072,6 @@ public class File2 {
   }
 
   /**
-   * This is like copy(), but decompresses if the source is compressed
-   *
-   * @param source the full file name of the source file. If compressed, this does decompress!
-   * @param destination the full file name of the destination file. If the directory doesn't exist,
-   *     it will be created. It is closed at the end.
-   * @return true if successful. If not successful, the destination file won't exist.
-   */
-  public static boolean decompress(String source, String destination) {
-
-    if (source.equals(destination)) return false;
-    InputStream in = null;
-    OutputStream out = null;
-    boolean success = false;
-    try {
-      File dir = new File(getDirectory(destination));
-      if (!dir.isDirectory()) dir.mkdirs();
-      in = getDecompressedBufferedInputStream(source);
-      out = new BufferedOutputStream(new FileOutputStream(destination));
-      success = copy(in, out, 0, -1);
-    } catch (Exception e) {
-      String2.log(String2.ERROR + " in File2.copy source=" + source + "\n" + e.toString());
-    }
-    try {
-      if (in != null) in.close();
-    } catch (Exception e) {
-    }
-    try {
-      if (out != null) out.close();
-    } catch (Exception e) {
-    }
-
-    if (!success) delete(destination);
-
-    return success;
-  }
-
-  /**
    * This makes a copy of a file to an outputStream.
    *
    * @param source the full file name of the source. If compressed, this doesn't decompress!
@@ -2216,20 +2082,12 @@ public class File2 {
    */
   public static boolean copy(String source, OutputStream out, long first, long last) {
 
-    InputStream in = null;
-    try {
-      in =
-          getBufferedInputStream(
-              source); // not getDecompressedBufferedInputStream(). Read file as is.
+    try (InputStream in = getBufferedInputStream(source)) {
+      // not getDecompressedBufferedInputStream(). Read file as is.
       return copy(in, out, first, last);
     } catch (Exception e) {
       String2.log(MustBe.throwable(String2.ERROR + " in File2.copy.", e));
       return false;
-    } finally {
-      try {
-        if (in != null) in.close();
-      } catch (Exception e2) {
-      }
     }
   }
 
@@ -2306,42 +2164,6 @@ public class File2 {
   }
 
   /**
-   * This reads the specified number of bytes from the inputstream (unlike InputStream.read, which
-   * may not read all of the bytes).
-   *
-   * @param inputStream Best if buffered.
-   * @param byteArray
-   * @param offset the first position of byteArray to be written to
-   * @param length the number of bytes to be read
-   * @throws Exception if trouble
-   */
-  public static void readFully(InputStream inputStream, byte[] byteArray, int offset, int length)
-      throws Exception {
-
-    int po = offset;
-    int remain = length;
-    while (remain > 0) {
-      int read = inputStream.read(byteArray, po, remain);
-      po += read;
-      remain -= read;
-    }
-  }
-
-  /**
-   * This creates, reads, and returns a byte array of the specified length.
-   *
-   * @param inputStream Best if buffered.
-   * @param length the number of bytes to be read
-   * @throws Exception if trouble
-   */
-  public static byte[] readFully(InputStream inputStream, int length) throws Exception {
-
-    byte[] byteArray = new byte[length];
-    readFully(inputStream, byteArray, 0, length);
-    return byteArray;
-  }
-
-  /**
    * This returns a temporary directory (with forward slashes and a trailing slash, e.g.,
    * c:/Users/erd.data/AppData/Local/Temp/).
    *
@@ -2401,126 +2223,5 @@ public class File2 {
   public static String removeSlash(String dir) {
     if (dir.length() == 0 || "\\/".indexOf(dir.charAt(dir.length() - 1)) < 0) return dir;
     return dir.substring(0, dir.length() - 1);
-  }
-
-  /**
-   * This reads a file line by line (with any common end-of-line characters), does a simple (not
-   * regex) search and replace on each line, and saves the lines in another file (with
-   * String2.lineSeparator's).
-   *
-   * @param fullInFileName the full name of the input file (may be externally compressed)
-   * @param fullOutFileName the full name of the output file (if same as fullInFileName,
-   *     fullInFileName will be renamed +.original)
-   * @param charset e.g., File2.UTF_8.
-   * @param search a plain text string to search for
-   * @param replace a plain text string to replace any instances of 'search'
-   * @throws Exception if any trouble
-   */
-  public static void simpleSearchAndReplace(
-      String fullInFileName, String fullOutFileName, String charset, String search, String replace)
-      throws Exception {
-
-    String2.log(
-        "simpleSearchAndReplace in="
-            + fullInFileName
-            + " out="
-            + fullOutFileName
-            + " charset="
-            + charset
-            + " search="
-            + search
-            + " replace="
-            + replace);
-    String tOutFileName = fullOutFileName + Math2.random(Integer.MAX_VALUE);
-    BufferedReader bufferedReader = getDecompressedBufferedFileReader(fullInFileName, charset);
-    try {
-      BufferedWriter bufferedWriter = getBufferedFileWriter(tOutFileName, charset);
-      try {
-
-        // convert the text, line by line
-        // This uses bufferedReader.readLine() to repeatedly
-        // read lines from the file and thus can handle various
-        // end-of-line characters.
-        String s = bufferedReader.readLine();
-        while (s != null) { // null = end-of-file
-          bufferedWriter.write(String2.replaceAll(s, search, replace));
-          bufferedWriter.write(String2.lineSeparator);
-          s = bufferedReader.readLine();
-        }
-
-        bufferedReader.close();
-        bufferedReader = null;
-        bufferedWriter.close();
-        bufferedWriter = null;
-
-        if (fullInFileName.equals(fullOutFileName))
-          rename(fullInFileName, fullInFileName + ".original");
-        rename(tOutFileName, fullOutFileName);
-        if (fullInFileName.equals(fullOutFileName)) delete(fullInFileName + ".original");
-
-      } catch (Exception e) {
-        try {
-          if (bufferedWriter != null) {
-            bufferedWriter.close();
-            bufferedWriter = null;
-          }
-        } catch (Exception e2) {
-        }
-        try {
-          if (bufferedReader != null) {
-            bufferedReader.close();
-            bufferedReader = null;
-          }
-        } catch (Exception e2) {
-        }
-        delete(tOutFileName);
-        throw e;
-      }
-    } catch (Exception e3) {
-      try {
-        if (bufferedReader != null) bufferedReader.close();
-      } catch (Exception e4) {
-      }
-      delete(tOutFileName);
-      throw e3;
-    }
-  }
-
-  /**
-   * This reads an ISO_8859_1 file line by line (with any common end-of-line characters), does a
-   * regex search and replace on each line, and saves the lines in another file (with
-   * String2.lineSeparator's).
-   *
-   * @param fullInFileName the full name of the input file (may be externally compressed)
-   * @param fullOutFileName the full name of the output file
-   * @param charset e.g., File2.UTF_8
-   * @param search a regex to search for
-   * @param replace a plain text string to replace any instances of 'search'
-   * @throws Exception if any trouble
-   */
-  public static void regexSearchAndReplace(
-      String fullInFileName, String fullOutFileName, String charset, String search, String replace)
-      throws Exception {
-
-    BufferedReader bufferedReader = getDecompressedBufferedFileReader(fullInFileName, charset);
-    try {
-      BufferedWriter bufferedWriter = getBufferedFileWriter(fullOutFileName, charset);
-      try {
-        // get the text from the file
-        // This uses bufferedReader.readLine() to repeatedly
-        // read lines from the file and thus can handle various
-        // end-of-line characters.
-        String s = bufferedReader.readLine();
-        while (s != null) { // null = end-of-file
-          bufferedWriter.write(s.replaceAll(search, replace));
-          bufferedWriter.write(String2.lineSeparator);
-          s = bufferedReader.readLine();
-        }
-      } finally {
-        bufferedWriter.close();
-      }
-    } finally {
-      bufferedReader.close();
-    }
   }
 }

@@ -8,9 +8,10 @@ import com.cohort.util.Test;
 import gov.noaa.pfel.coastwatch.pointdata.Table;
 import gov.noaa.pfel.coastwatch.util.FileVisitorDNLS;
 import gov.noaa.pfel.coastwatch.util.SSR;
+import gov.noaa.pfel.coastwatch.util.TestSSR;
 import gov.noaa.pfel.erddap.util.EDStatic;
 import org.junit.jupiter.api.BeforeAll;
-import tags.TagMissingDataset;
+import tags.TagDisabledMissingDataset;
 import testDataset.Initialization;
 
 class ArchiveADatasetTests {
@@ -20,7 +21,8 @@ class ArchiveADatasetTests {
   }
 
   @org.junit.jupiter.api.Test
-  @TagMissingDataset //  All of these require the datasets to be defined in the loaded datasets.xml
+  @TagDisabledMissingDataset //  All of these require the datasets to be defined in the loaded
+  // datasets.xml
   void testOriginalNcCF() throws Throwable {
     String2.log("*** ArchiveADataset.testOriginalNcCF()");
     int language = 0;
@@ -46,7 +48,7 @@ class ArchiveADatasetTests {
 
     // display it (in 7zip)
     Math2.sleep(5000);
-    // Test.displayInBrowser("file://" + targzName);
+    // TestUtil.displayInBrowser("file://" + targzName);
     // Math2.sleep(5000);
 
     String today = Calendar2.getCurrentISODateTimeStringZulu().substring(0, 10);
@@ -83,7 +85,7 @@ class ArchiveADatasetTests {
   }
 
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testBagItNcCF() throws Throwable {
     String2.log("*** ArchiveADataset.testBagItNcCF()");
     int language = 0;
@@ -109,11 +111,11 @@ class ArchiveADatasetTests {
 
     // display it (in 7zip)
     Math2.sleep(5000);
-    // Test.displayInBrowser("file://" + targzName);
+    // TestUtil.displayInBrowser("file://" + targzName);
     // Math2.sleep(5000);
 
     // decompress and look at contents
-    SSR.windowsDecompressTargz(targzName, false, 5); // timeout minutes
+    windowsDecompressTargz(targzName, false, 5); // timeout minutes
     String tempDir = targzName.substring(0, targzName.length() - 7) + "/";
     int tempDirLen = tempDir.length();
     Table table = FileVisitorDNLS.oneStepWithUrlsNotDirs(tempDir, ".*", true, ".*", "");
@@ -186,7 +188,7 @@ class ArchiveADatasetTests {
 
   /** A test of NCEI-preferences */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testBagItNcCFMA() throws Throwable {
     String2.log("*** ArchiveADataset.testBagItNcCFMA()");
     int language = 0;
@@ -212,11 +214,11 @@ class ArchiveADatasetTests {
 
     // display it (in 7zip)
     Math2.sleep(5000);
-    // Test.displayInBrowser("file://" + targzName);
+    // TestUtil.displayInBrowser("file://" + targzName);
     // Math2.sleep(5000);
 
     // decompress and look at contents
-    SSR.windowsDecompressTargz(targzName, false, 5); // timeout minutes
+    windowsDecompressTargz(targzName, false, 5); // timeout minutes
     String tempDir = targzName.substring(0, targzName.length() - 7) + "/";
     int tempDirLen = tempDir.length();
     Table table = FileVisitorDNLS.oneStepWithUrlsNotDirs(tempDir, ".*", true, ".*", "");
@@ -287,7 +289,7 @@ class ArchiveADatasetTests {
   }
 
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testOriginalTrajectoryProfile() throws Throwable {
     String2.log("*** ArchiveADataset.testOriginalTrajectoryProfile()");
     int language = 0;
@@ -314,7 +316,7 @@ class ArchiveADatasetTests {
 
     // display it (in 7zip)
     Math2.sleep(5000);
-    // Test.displayInBrowser("file://" + targzName);
+    // TestUtil.displayInBrowser("file://" + targzName);
     // Math2.sleep(5000);
 
     String today = Calendar2.getCurrentISODateTimeStringZulu().substring(0, 10);
@@ -357,7 +359,7 @@ class ArchiveADatasetTests {
   }
 
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testBagItTrajectoryProfile() throws Throwable {
     String2.log("*** ArchiveADataset.testBagItTrajectoryProfile()");
     int language = 0;
@@ -384,11 +386,11 @@ class ArchiveADatasetTests {
 
     // display it (in 7zip)
     Math2.sleep(5000);
-    // Test.displayInBrowser("file://" + targzName);
+    // TestUtil.displayInBrowser("file://" + targzName);
     // Math2.sleep(5000);
 
     // decompress and look at contents
-    SSR.unzipADirectory(targzName, 60, null); // timeoutSeconds
+    TestSSR.unzipADirectory(targzName, 60, null); // timeoutSeconds
     String tempDir = targzName.substring(0, targzName.length() - 4) + "/";
     int tempDirLen = tempDir.length();
     Table table = FileVisitorDNLS.oneStepWithUrlsNotDirs(tempDir, ".*", true, ".*", "");
@@ -460,7 +462,7 @@ class ArchiveADatasetTests {
   }
 
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testOriginalGridAll() throws Throwable {
     String2.log("*** ArchiveADataset.testOriginalGridAll()");
     int language = 0;
@@ -484,7 +486,7 @@ class ArchiveADatasetTests {
 
     // display it (in 7zip)
     Math2.sleep(5000);
-    // Test.displayInBrowser("file://" + targzName);
+    // TestUtil.displayInBrowser("file://" + targzName);
     // Math2.sleep(5000);
 
     String today = Calendar2.getCurrentISODateTimeStringZulu().substring(0, 10);
@@ -527,7 +529,7 @@ class ArchiveADatasetTests {
   }
 
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testBagItGridAll() throws Throwable {
     String2.log("*** ArchiveADataset.testBagItGridAll()");
     int language = 0;
@@ -551,11 +553,11 @@ class ArchiveADatasetTests {
 
     // display it (in 7zip)
     Math2.sleep(5000);
-    // Test.displayInBrowser("file://" + targzName);
+    // TestUtil.displayInBrowser("file://" + targzName);
     // Math2.sleep(5000);
 
     // decompress and look at contents
-    SSR.unzipADirectory(targzName, 60, null); // timeoutSeconds
+    TestSSR.unzipADirectory(targzName, 60, null); // timeoutSeconds
     String tempDir = targzName.substring(0, targzName.length() - 4) + "/";
     int tempDirLen = tempDir.length();
     Table table = FileVisitorDNLS.oneStepWithUrlsNotDirs(tempDir, ".*", true, ".*", "");
@@ -626,7 +628,7 @@ class ArchiveADatasetTests {
   }
 
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testOriginalGridSubset() throws Throwable {
     String2.log("*** ArchiveADataset.testOriginalGridSubset()");
     int language = 0;
@@ -650,7 +652,7 @@ class ArchiveADatasetTests {
 
     // display it (in 7zip)
     Math2.sleep(5000);
-    // Test.displayInBrowser("file://" + targzName);
+    // TestUtil.displayInBrowser("file://" + targzName);
     // Math2.sleep(5000);
 
     String today = Calendar2.getCurrentISODateTimeStringZulu().substring(0, 10);
@@ -687,7 +689,7 @@ class ArchiveADatasetTests {
   }
 
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testBagItGridSubset() throws Throwable {
     String2.log("*** ArchiveADataset.testBagItGridSubset()");
     int language = 0;
@@ -711,11 +713,11 @@ class ArchiveADatasetTests {
 
     // display it (in 7zip)
     Math2.sleep(5000);
-    // Test.displayInBrowser("file://" + targzName);
+    // TestUtil.displayInBrowser("file://" + targzName);
     // Math2.sleep(5000);
 
     // decompress and look at contents
-    SSR.unzipADirectory(targzName, 60, null); // timeoutSeconds
+    TestSSR.unzipADirectory(targzName, 60, null); // timeoutSeconds
     String tempDir = targzName.substring(0, targzName.length() - 4) + "/";
     int tempDirLen = tempDir.length();
     Table table = FileVisitorDNLS.oneStepWithUrlsNotDirs(tempDir, ".*", true, ".*", "");
@@ -784,7 +786,7 @@ class ArchiveADatasetTests {
   }
 
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testBagItGridSubset2() throws Throwable {
     String2.log("*** ArchiveADataset.testBagItGridSubset2()");
     int language = 0;
@@ -808,11 +810,11 @@ class ArchiveADatasetTests {
 
     // display it (in 7zip)
     Math2.sleep(10000);
-    // Test.displayInBrowser("file://" + targzName);
+    // TestUtil.displayInBrowser("file://" + targzName);
     // Math2.sleep(10000);
 
     // decompress and look at contents
-    SSR.windowsDecompressTargz(targzName, false, 20); // timeout minutes
+    windowsDecompressTargz(targzName, false, 20); // timeout minutes
     String tempDir = targzName.substring(0, targzName.length() - 7) + "/";
     int tempDirLen = tempDir.length();
     Table table = FileVisitorDNLS.oneStepWithUrlsNotDirs(tempDir, ".*", true, ".*", "");
@@ -881,5 +883,45 @@ class ArchiveADatasetTests {
     Test.ensureLinesMatch(results, expected, "results=\n" + results);
 
     // String2.pressEnterToContinue("\n");
+  }
+
+  /**
+   * This decompresses a .tar.gz file on Bob's Windows computer, in a directory with the name from
+   * the .tar.gz file.
+   *
+   * @throws Exception if trouble
+   */
+  public static void windowsDecompressTargz(
+      String sourceFullName, boolean makeBaseDir, int timeOutMinutes) throws Exception {
+
+    String sourceDir = File2.getDirectory(sourceFullName);
+    String sourceTarName = File2.getNameNoExtension(sourceFullName);
+    String sourceJustName = File2.getNameNoExtension(sourceTarName);
+
+    // extract tar from .gzip
+    String cmd = SSR.windows7Zip + " -y e " + sourceFullName + " -o" + sourceDir + " -r";
+    long cmdTime = System.currentTimeMillis();
+    TestSSR.dosOrCShell(cmd, timeOutMinutes * 60);
+    String2.log("  cmd time=" + Calendar2.elapsedTimeString(System.currentTimeMillis() - cmdTime));
+
+    // extract from the .tar file   //gtspp4_at199001.tar
+    if (makeBaseDir) File2.makeDirectory(sourceDir + sourceJustName);
+    File2.makeDirectory(sourceDir + sourceJustName + "/");
+    cmd =
+        SSR.windows7Zip
+            + " -y x "
+            + sourceDir
+            + sourceTarName
+            + // xtract with full dir names
+            " -o"
+            + sourceDir
+            + (makeBaseDir ? sourceJustName + "/" : "")
+            + " -r";
+    cmdTime = System.currentTimeMillis();
+    TestSSR.dosOrCShell(cmd, timeOutMinutes * 60);
+    String2.log("  cmd time=" + Calendar2.elapsedTimeString(System.currentTimeMillis() - cmdTime));
+
+    // delete the .tar file
+    File2.delete(sourceDir + sourceTarName);
   }
 }

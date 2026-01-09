@@ -1,18 +1,18 @@
 package gov.noaa.pfel.erddap.dataset;
 
 import com.cohort.array.StringArray;
-import com.cohort.util.Calendar2;
 import com.cohort.util.File2;
 import com.cohort.util.String2;
 import com.cohort.util.Test;
+import com.cohort.util.TestUtil;
 import gov.noaa.pfel.coastwatch.griddata.NcHelper;
 import gov.noaa.pfel.coastwatch.util.SSR;
 import gov.noaa.pfel.erddap.util.EDStatic;
 import gov.noaa.pfel.erddap.variable.EDV;
 import org.junit.jupiter.api.BeforeAll;
-import tags.TagLocalERDDAP;
-import tags.TagMissingDataset;
-import tags.TagThredds;
+import tags.TagDisabledLocalERDDAP;
+import tags.TagDisabledMissingDataset;
+import tags.TagDisabledThredds;
 import testDataset.EDDTestDataset;
 import testDataset.Initialization;
 
@@ -28,13 +28,9 @@ class EDDGridAggregateExistingDimensionTests {
    * @throws Throwable if trouble
    */
   @org.junit.jupiter.api.Test
-  @TagThredds
+  @TagDisabledThredds
   void testBasic() throws Throwable {
-
-    String2.log(
-        "\n****************** EDDGridAggregateExistingDimension.testBasic() *****************\n");
-    // testVerboseOn();
-    String name, tName, userDapQuery, results, expected, error;
+    String tName, results, expected;
     int language = 0;
 
     // *** NDBC is also IMPORTANT UNIQUE TEST of >1 variable in a file
@@ -52,10 +48,10 @@ class EDDGridAggregateExistingDimensionTests {
             null,
             null,
             ndbcDapQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             gridDataset.className(),
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     // String2.log(results);
     expected =
         "time,latitude,longitude,wind_speed\n"
@@ -74,12 +70,11 @@ class EDDGridAggregateExistingDimensionTests {
             null,
             null,
             ndbcDapQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             gridDataset.className(),
             ".nc");
-    results = NcHelper.ncdump(EDStatic.fullTestCacheDirectory + tName, "");
+    results = NcHelper.ncdump(EDStatic.config.fullTestCacheDirectory + tName, "");
     int dataPo = results.indexOf("data:");
-    String today = Calendar2.getCurrentISODateTimeStringZulu().substring(0, 10);
     expected =
         "netcdf EDDGridAggregateExistingDimension.nc {\n"
             + "  dimensions:\n"
@@ -219,10 +214,10 @@ class EDDGridAggregateExistingDimensionTests {
             null,
             null,
             ndbcDapQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             gridDataset.className() + "2",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     // String2.log(results);
     expected =
         "time,latitude,longitude,wind_direction\n"
@@ -241,10 +236,10 @@ class EDDGridAggregateExistingDimensionTests {
             null,
             null,
             ndbcDapQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             gridDataset.className() + "3",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     // String2.log(results);
     expected =
         "time,latitude,longitude,wind_speed,wind_direction\n"
@@ -263,10 +258,10 @@ class EDDGridAggregateExistingDimensionTests {
             null,
             null,
             ndbcDapQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             gridDataset.className() + "4",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     // String2.log(results);
     expected =
         "time,latitude,longitude,wind_direction,wind_speed\n"
@@ -284,10 +279,10 @@ class EDDGridAggregateExistingDimensionTests {
             null,
             null,
             ndbcDapQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             gridDataset.className() + "4",
             ".nc");
-    results = NcHelper.ncdump(EDStatic.fullTestCacheDirectory + tName, "");
+    results = NcHelper.ncdump(EDStatic.config.fullTestCacheDirectory + tName, "");
     dataPo = results.indexOf("data:");
     results = results.substring(dataPo);
     expected =
@@ -345,10 +340,10 @@ class EDDGridAggregateExistingDimensionTests {
             null,
             null,
             ndbcDapQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             gridDataset.className() + "5",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     // String2.log(results);
     expected =
         "time,latitude,longitude,wind_direction,wind_speed\n"
@@ -371,10 +366,10 @@ class EDDGridAggregateExistingDimensionTests {
             null,
             null,
             ndbcDapQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             gridDataset.className() + "6",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     // String2.log(results);
     expected =
         "time,latitude,longitude,wind_direction,wind_speed\n"
@@ -397,10 +392,10 @@ class EDDGridAggregateExistingDimensionTests {
             null,
             null,
             ndbcDapQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             gridDataset.className() + "7",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     // String2.log(results);
     expected =
         "time,latitude,longitude,wind_direction,wind_speed\n"
@@ -418,7 +413,7 @@ class EDDGridAggregateExistingDimensionTests {
    * UPDATED; datasets are removed after ~1 month
    */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testRtofs() throws Throwable {
     String2.log(
         "\n****************** EDDGridAggregateExistingDimension.testRtofs() *****************\n");
@@ -433,23 +428,19 @@ class EDDGridAggregateExistingDimensionTests {
             null,
             null,
             "time",
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             eddGrid.className() + "_rtofs",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     expected = "time\n" + "UTC\n" + "2009-07-01T00:00:00Z\n" + "2009-07-02T00:00:00Z\n";
     Test.ensureEqual(results, expected, "\nresults=\n" + results);
   }
 
   /** This tests the /files/ "files" system. This requires nceiOisst2Agg in the localhost ERDDAP. */
   @org.junit.jupiter.api.Test
-  @TagLocalERDDAP
+  @TagDisabledLocalERDDAP
   void testFiles() throws Throwable {
-
-    String2.log("\n*** EDDGridSideBySide.testFiles()\n");
-    String tDir = EDStatic.fullTestCacheDirectory;
-    String dapQuery, tName, start, query, results, expected;
-    int po;
+    String results, expected;
 
     try {
       // get /files/datasetID/.csv
@@ -498,7 +489,7 @@ class EDDGridAggregateExistingDimensionTests {
         results = e.toString();
       }
       expected =
-          "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: http://localhost:8080/cwexperimental/files/gibberish/\n"
+          "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: http://localhost:8080/cwexperimental/files/gibberish/\n"
               + "(Error {\n"
               + "    code=404;\n"
               + "    message=\"Not Found: Currently unknown datasetID=gibberish\";\n"
@@ -514,7 +505,7 @@ class EDDGridAggregateExistingDimensionTests {
         results = e.toString();
       }
       expected =
-          "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: http://localhost:8080/cwexperimental/files/nceiOisst2Agg/gibberish/\n"
+          "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: http://localhost:8080/cwexperimental/files/nceiOisst2Agg/gibberish/\n"
               + "(Error {\n"
               + "    code=404;\n"
               + "    message=\"Not Found: Resource not found: directory=gibberish/\";\n"
@@ -530,7 +521,7 @@ class EDDGridAggregateExistingDimensionTests {
         results = e.toString();
       }
       expected =
-          "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: http://localhost:8080/cwexperimental/files/nceiOisst2Agg/gibberish.csv\n"
+          "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: http://localhost:8080/cwexperimental/files/nceiOisst2Agg/gibberish.csv\n"
               + "(Error {\n"
               + "    code=404;\n"
               + "    message=\"Not Found: File not found: gibberish.csv .\";\n"
@@ -546,7 +537,7 @@ class EDDGridAggregateExistingDimensionTests {
         results = e.toString();
       }
       expected =
-          "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: http://localhost:8080/cwexperimental/files/nceiOisst2Agg/subdir/gibberish.csv\n"
+          "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: http://localhost:8080/cwexperimental/files/nceiOisst2Agg/subdir/gibberish.csv\n"
               + "(Error {\n"
               + "    code=404;\n"
               + "    message=\"Not Found: File not found: gibberish.csv .\";\n"
@@ -561,7 +552,7 @@ class EDDGridAggregateExistingDimensionTests {
 
   /** */
   @org.junit.jupiter.api.Test
-  @TagThredds
+  @TagDisabledThredds
   void testGenerateDatasetsXml() throws Throwable {
     String2.log("\n*** EDDGridAggregateExistingDimension.testGenerateDatasetsXml()\n");
     String results, expected;
@@ -1001,7 +992,7 @@ class EDDGridAggregateExistingDimensionTests {
 
   /** This tests getDodsIndexUrls. */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testGetDodsIndexUrls() throws Exception {
     String2.log("\nEDDGridAggregateExistingDimension.testGetDodsIndexUrls");
 
@@ -1020,7 +1011,7 @@ class EDDGridAggregateExistingDimensionTests {
       Test.ensureEqual(sourceUrls.get(740), dir + "20061227.bodas_ts.nc", "");
       String2.log("EDDGridAggregateExistingDimension.testGetDodsIndexUrls finished successfully.");
     } catch (Throwable t) {
-      Test.knownProblem("CSIRO bodas now requires authorization.", "No known examples now.", t);
+      TestUtil.knownProblem("CSIRO bodas now requires authorization.", "No known examples now.", t);
     }
   }
 }

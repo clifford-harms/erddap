@@ -4,6 +4,7 @@ import com.cohort.util.Calendar2;
 import com.cohort.util.File2;
 import com.cohort.util.String2;
 import com.cohort.util.Test;
+import com.cohort.util.TestUtil;
 import dods.dap.BaseType;
 import dods.dap.DAS;
 import dods.dap.DBoolean;
@@ -21,12 +22,14 @@ import dods.dap.DUInt32;
 import dods.dap.DataDDS;
 import gov.noaa.pfel.coastwatch.griddata.OpendapHelper;
 import gov.noaa.pfel.erddap.GenerateDatasetsXml;
+import gov.noaa.pfel.erddap.util.EDMessages;
 import gov.noaa.pfel.erddap.util.EDStatic;
 import gov.noaa.pfel.erddap.variable.EDV;
+import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
-import tags.TagExternalERDDAP;
-import tags.TagLocalERDDAP;
-import tags.TagMissingDataset;
+import tags.TagDisabledExternalERDDAP;
+import tags.TagDisabledLocalERDDAP;
+import tags.TagDisabledMissingDataset;
 import testDataset.EDDTestDataset;
 import testDataset.Initialization;
 
@@ -39,7 +42,7 @@ class EDDTableFromDapSequenceTests {
 
   /** testGenerateDatasetsXml */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // connection can't be opened
+  @TagDisabledMissingDataset // connection can't be opened
   void testGenerateDatasetsXml() throws Throwable {
     // String2.log("\n*** EDDTableFromDapSequence.testGenerateDatasetsXml\n" +
     // "This requires testNccsvScalar in localhost ERDDAP.\n");
@@ -281,8 +284,9 @@ class EDDTableFromDapSequenceTests {
 
   /** testGenerateDatasetsXml */
   @org.junit.jupiter.api.Test
-  @TagLocalERDDAP
+  @TagDisabledLocalERDDAP
   void testGenerateDatasetsXml2() throws Throwable {
+    int language = EDMessages.DEFAULT_LANGUAGE;
     // String2.log("\n*** EDDTableFromDapSequence.testGenerateDatasetsXml2\n" +
     // "This requires testNccsvScalar11 in localhost ERDDAP.\n");
     // testVerboseOn();
@@ -327,7 +331,7 @@ class EDDTableFromDapSequenceTests {
       // 2017-05-05T16:27:08Z
       // "http://localhost:8080/cwexperimental/tabledap/testNccsvScalar.das</att>\n" +
       expected =
-          "        <att name=\"infoUrl\">https://erddap.github.io/NCCSV.html</att>\n"
+          "        <att name=\"infoUrl\">https://erddap.github.io/docs/user/nccsv-1.20</att>\n"
               + "        <att name=\"institution\">NOAA NMFS SWFSC ERD, NOAA PMEL</att>\n"
               + "        <att name=\"keywords\">center, data, demonstration, Earth Science &gt; Oceans &gt; Ocean Temperature &gt; Sea Surface Temperature, environmental, erd, fisheries, identifier, laboratory, latitude, long, longitude, marine, national, nccsv, nmfs, noaa, ocean, oceans, pacific, pmel, science, sea, sea_surface_temperature, service, ship, southwest, sst, status, surface, swfsc, temperature, test, testLong, time, trajectory</att>\n"
               + "        <att name=\"keywords_vocabulary\">GCMD Science Keywords</att>\n"
@@ -552,7 +556,7 @@ class EDDTableFromDapSequenceTests {
       EDD.deleteCachedDatasetInfo(tDatasetID);
       EDD edd = EDDTableFromDapSequence.oneFromXmlFragment(null, results);
       Test.ensureEqual(edd.datasetID(), tDatasetID, "");
-      Test.ensureEqual(edd.title(), "NCCSV Demonstration (testNccsvScalar11)", "");
+      Test.ensureEqual(edd.title(language), "NCCSV Demonstration (testNccsvScalar11)", "");
       Test.ensureEqual(
           String2.toCSSVString(edd.dataVariableDestinationNames()),
           "ship, time, latitude, longitude, status, testByte, testUByte, testLong, testULong, sst",
@@ -564,36 +568,18 @@ class EDDTableFromDapSequenceTests {
   }
 
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // don't have a definition for pmelArgoAll
+  @TagDisabledMissingDataset // don't have a definition for pmelArgoAll
   void testOneTime() throws Throwable {
     // testVerboseOn();
     String tName;
     int language = 0;
 
-    if (true) {
-      // get empiricalMinMax
-      EDDTable tedd = (EDDTable) EDDTableFromDapSequence.oneFromDatasetsXml(null, "pmelArgoAll");
-      tedd.getEmpiricalMinMax(language, null, "2007-08-01", "2007-08-10", false, true);
-      String tq =
-          "longitude,latitude,id&time>=2008-06-17T16:04:12Z&time<=2008-06-24T16:04:12Z"
-              + "&.draw=markers&.marker=5|5&.color=0x000000&.colorBar=|C|Linear|||";
-      tName =
-          tedd.makeNewFileForDapQuery(
-              language,
-              null,
-              null,
-              tq,
-              EDStatic.fullTestCacheDirectory,
-              tedd.className() + "_GraphArgo",
-              ".png");
-      // Test.displayInBrowser("file://" + EDStatic.fullTestCacheDirectory + tName);
-    }
-
     if (false) {
       // get summary string
       EDDTable tedd =
           (EDDTable) EDDTableFromDapSequence.oneFromDatasetsXml(null, "nwioosGroundfish");
-      String2.log(String2.annotatedString(tedd.combinedGlobalAttributes().getString("summary")));
+      String2.log(
+          String2.annotatedString(tedd.combinedGlobalAttributes().getString(language, "summary")));
     }
 
     if (false) {
@@ -608,16 +594,16 @@ class EDDTableFromDapSequenceTests {
               null,
               null,
               tq,
-              EDStatic.fullTestCacheDirectory,
+              EDStatic.config.fullTestCacheDirectory,
               tedd.className() + "_GraphArgo30",
               ".png");
-      Test.displayInBrowser("file://" + EDStatic.fullTestCacheDirectory + tName);
+      TestUtil.displayInBrowser("file://" + EDStatic.config.fullTestCacheDirectory + tName);
     }
   }
 
   /** Try to isolate trouble with Argo. */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // don't have a definition for pmelArgoAll
+  @TagDisabledMissingDataset // don't have a definition for pmelArgoAll
   void testArgo() throws Throwable {
     // testVerboseOn();
     int language = 0;
@@ -638,20 +624,20 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             tq,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             tedd.className() + "_Argo",
             ".png");
-    Test.displayInBrowser("file://" + EDStatic.fullTestCacheDirectory + tName);
+    TestUtil.displayInBrowser("file://" + EDStatic.config.fullTestCacheDirectory + tName);
     tName =
         tedd.makeNewFileForDapQuery(
             language,
             null,
             null,
             tq,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             tedd.className() + "_Argo",
             ".csv");
-    String results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    String results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     // String2.log(results);
     // String expected =
     // "";
@@ -664,11 +650,11 @@ class EDDTableFromDapSequenceTests {
    * internal spaces -- erddap needs to percentEncode the request.
    */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // connection timeout
+  @TagDisabledMissingDataset // connection timeout
   void testPsdac() throws Throwable {
     // testVerboseOn();
     int language = 0;
-    String results, query, tName;
+    String results, tName;
     String baseQuery =
         "time,longitude,latitude,depth,station,waterTemperature,salinity" + "&latitude=36.692";
     EDDTable tedd = (EDDTable) EDDTestDataset.getcimtPsdac();
@@ -728,10 +714,10 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             baseQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             tedd.className() + "_psdac",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     // String2.log(results);
     Test.ensureEqual(results, expected, "results=\n" + results);
 
@@ -742,10 +728,10 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             baseQuery + "&station=\"T402\"",
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             tedd.className() + "_psdacNonTime",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     Test.ensureEqual(results, expected, "results=\n" + results);
 
     // basicQuery + String> String< constraints that shouldn't change the results
@@ -755,10 +741,10 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             baseQuery + "&station>\"T3\"&station<\"T5\"",
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             tedd.className() + "_psdacGTLT",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     Test.ensureEqual(results, expected, "results=\n" + results);
 
     // REGEX: If dataset is setup with sourceCanConstraintStringRegex ~=, THIS WORKS
@@ -773,10 +759,10 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             baseQuery + "&station=~\"T40.\"",
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             tedd.className() + "_psdacRegex",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     Test.ensureEqual(results, expected, "results=\n" + results);
 
     // REGEX: If dataset is setup with sourceCanConstraintStringRegex ~=, THIS
@@ -792,10 +778,10 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             baseQuery + "&station=~\"(T402|t403)\"",
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             tedd.className() + "_psdacRegex",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     Test.ensureEqual(results, expected, "results=\n" + results);
 
     // basicQuery + time= (a string= test) constraint that shouldn't change the
@@ -806,16 +792,16 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             baseQuery + "&time=2002-06-25T14:55:00Z",
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             tedd.className() + "_psdacTime",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     Test.ensureEqual(results, expected, "results=\n" + results);
   }
 
   /** */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // no definition for erdlasNewportCtd
+  @TagDisabledMissingDataset // no definition for erdlasNewportCtd
   void testErdlasNewportCtd() throws Throwable {
     // testVerboseOn();
     int language = 0;
@@ -830,21 +816,18 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             baseQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             tedd.className() + "_newport",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     expected = "\n";
     Test.ensureEqual(results, expected, "results=\n" + results);
   }
 
   /** NOT FINISHED. */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // Connection can't be opened
+  @TagDisabledMissingDataset // Connection can't be opened
   void testDapErdlasNewportCtd() throws Throwable {
-    // testVerboseOn();
-    int language = 0;
-
     // the basicQuery
     for (int test = 1; test < 2; test++) {
       String url =
@@ -856,11 +839,11 @@ class EDDTableFromDapSequenceTests {
       DataDDS dataDds = dConnect.getData(null); // null = no statusUI
 
       // *** read the data (row-by-row, as it wants)
-      DSequence outerSequence = (DSequence) dataDds.getVariables().nextElement();
+      DSequence outerSequence = (DSequence) dataDds.getVariables().next();
       int nOuterRows = outerSequence.getRowCount();
       System.out.println("nRows=" + nOuterRows);
       for (int outerRow = 0; outerRow < Math.min(5, nOuterRows); outerRow++) {
-        java.util.Vector outerVector = outerSequence.getRow(outerRow);
+        List<BaseType> outerVector = outerSequence.getRow(outerRow);
         StringBuilder sb = new StringBuilder();
 
         // process the other outerCol
@@ -886,11 +869,11 @@ class EDDTableFromDapSequenceTests {
 
   /** */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // no defintion for erdlasCalCatch
+  @TagDisabledMissingDataset // no defintion for erdlasCalCatch
   void testErdlasCalCatch() throws Throwable {
     // testVerboseOn();
     int language = 0;
-    String results, query, tName, expected;
+    String results, tName, expected;
     String baseQuery = "&time>=2006-01-01";
     EDDTable tedd = (EDDTable) EDDTableFromDapSequence.oneFromDatasetsXml(null, "erdlasCalCatch");
 
@@ -953,17 +936,17 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             baseQuery,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             tedd.className() + "_CalCaltch",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     expected = "\n";
     Test.ensureEqual(results, expected, "results=\n" + results);
   }
 
   /** This tests sourceNeedsExpandedFP_EQ. 2016-01-16 SOURCE IS GONE. */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // unknown host
+  @TagDisabledMissingDataset // unknown host
   void testSourceNeedsExpandedFP_EQ() throws Throwable {
     // String2.log("\n*** EDDTableFromDapSequence.testSourceNeedsExpandedFP_EQ\n");
     // testVerboseOn();
@@ -983,10 +966,10 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             query,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             edd.className() + "_FP_EQ",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     expected = // pre 2015-12-28 was sorted lexically, now case insensitive. pre 2013-05-28
         // wasn't sorted
         "longitude,latitude,time,common_name\n"
@@ -1012,7 +995,7 @@ class EDDTableFromDapSequenceTests {
 
   /** NOT FINISHED. This tests nosCoopsRWL. */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // source 404
+  @TagDisabledMissingDataset // source 404
   void testNosCoopsRWL() throws Throwable {
     // String2.log("\n*** EDDTableFromDapSequence.testNosCoopsRWL\n");
     // testVerboseOn();
@@ -1034,10 +1017,10 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             query,
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             edd.className() + "_RWL",
             ".csv");
-    results = File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName);
+    results = File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName);
     // trouble: java.time (was Joda) doesn't like space-padded hour values
 
     expected = "zztop\n";
@@ -1046,11 +1029,10 @@ class EDDTableFromDapSequenceTests {
 
   /** Test reading .das */
   @org.junit.jupiter.api.Test
-  @TagExternalERDDAP
+  @TagDisabledExternalERDDAP
   void testReadDas() throws Exception {
     String2.log("\n*** EDDTableFromDapSequence.testReadDas\n");
     String url = "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/erdGtsppBest";
-    int language = 0;
     DConnect dConnect = new DConnect(url, true, 1, 1);
     DAS das = dConnect.getDAS(OpendapHelper.DEFAULT_TIMEOUT);
     DDS dds = dConnect.getDDS(OpendapHelper.DEFAULT_TIMEOUT);
@@ -1058,7 +1040,7 @@ class EDDTableFromDapSequenceTests {
 
   /** Test graph made from subsetVariables data */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // unknown host
+  @TagDisabledMissingDataset // unknown host
   void testSubsetVariablesGraph() throws Throwable {
     String2.log("\n*** EDDTableFromDapSequence.testSubsetVariablesGraph\n");
     int language = 0;
@@ -1072,15 +1054,15 @@ class EDDTableFromDapSequenceTests {
             "longitude,latitude,time&time=%221992-01-01T00:00:00Z%22"
                 + "&longitude>=-132.0&longitude<=-112.0&latitude>=30.0&latitude<=50.0"
                 + "&distinct()&.draw=markers&.colorBar=|D||||",
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             edd.className() + "_SVGraph",
             ".png");
-    Test.displayInBrowser("file://" + EDStatic.fullTestCacheDirectory + tName);
+    TestUtil.displayInBrowser("file://" + EDStatic.config.fullTestCacheDirectory + tName);
   }
 
   /** Test that info from subsetVariables gets back to variable's ranges */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // unknown host
+  @TagDisabledMissingDataset // unknown host
   void testSubsetVariablesRange() throws Throwable {
     String2.log("\n*** EDDTableFromDapSequence.testSubsetVariablesRange\n");
     int language = 0;
@@ -1101,12 +1083,12 @@ class EDDTableFromDapSequenceTests {
             null,
             null,
             "",
-            EDStatic.fullTestCacheDirectory,
+            EDStatic.config.fullTestCacheDirectory,
             edd.className() + "_Entire",
             ".das");
     String results =
         String2.annotatedString(
-            File2.directReadFrom88591File(EDStatic.fullTestCacheDirectory + tName));
+            File2.directReadFrom88591File(EDStatic.config.fullTestCacheDirectory + tName));
     String tResults;
     String expected =
         "Attributes {[10]\n"

@@ -19,25 +19,44 @@ import com.cohort.util.MustBe;
 import com.cohort.util.String2;
 import com.cohort.util.Test;
 import com.cohort.util.XML;
-import dods.dap.*;
+import dods.dap.BaseType;
+import dods.dap.DArray;
+import dods.dap.DArrayDimension;
+import dods.dap.DConnect;
+import dods.dap.DDS;
+import dods.dap.DGrid;
+import dods.dap.NoSuchVariableException;
 import gov.noaa.pfel.coastwatch.griddata.NcHelper;
 import gov.noaa.pfel.coastwatch.griddata.OpendapHelper;
 import gov.noaa.pfel.coastwatch.pointdata.Table;
+import gov.noaa.pfel.coastwatch.util.FileVisitorDNLS;
 import gov.noaa.pfel.coastwatch.util.SSR;
 import gov.noaa.pfel.coastwatch.util.SimpleXMLReader;
 import gov.noaa.pfel.erddap.Erddap;
+import gov.noaa.pfel.erddap.dataset.metadata.LocalizedAttributes;
 import gov.noaa.pfel.erddap.handlers.EDDGridFromErddapHandler;
 import gov.noaa.pfel.erddap.handlers.SaxHandlerClass;
+import gov.noaa.pfel.erddap.util.EDMessages;
+import gov.noaa.pfel.erddap.util.EDMessages.Message;
 import gov.noaa.pfel.erddap.util.EDStatic;
-import gov.noaa.pfel.erddap.variable.*;
+import gov.noaa.pfel.erddap.variable.EDV;
+import gov.noaa.pfel.erddap.variable.EDVGridAxis;
+import gov.noaa.pfel.erddap.variable.EDVTime;
+import gov.noaa.pfel.erddap.variable.EDVTimeGridAxis;
+import gov.noaa.pfel.erddap.variable.EDVTimeStamp;
+import gov.noaa.pfel.erddap.variable.EDVTimeStampGridAxis;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Queue;
+import org.semver4j.Semver;
 
 /**
  * This class represents a grid dataset from an opendap DAP source.
@@ -47,14 +66,14 @@ import java.util.BitSet;
 @SaxHandlerClass(EDDGridFromErddapHandler.class)
 public class EDDGridFromErddap extends EDDGrid implements FromErddap {
 
-  protected double sourceErddapVersion =
-      1.22; // default = last version before /version service was added
+  // default = last version before /version service was added
+  protected Semver sourceErddapVersion = EDStatic.getSemver("1.22");
 
   /**
    * Indicates if data can be transmitted in a compressed form. It is unlikely anyone would want to
    * change this.
    */
-  public static boolean acceptDeflate = true;
+  public static final boolean acceptDeflate = true;
 
   protected String publicSourceErddapUrl;
   protected boolean subscribeToRemoteErddapDataset;
@@ -82,8 +101,8 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     String tAccessibleTo = null;
     String tGraphsAccessibleTo = null;
     boolean tAccessibleViaWMS = true;
-    boolean tAccessibleViaFiles = EDStatic.defaultAccessibleViaFiles;
-    boolean tSubscribeToRemoteErddapDataset = EDStatic.subscribeToRemoteErddapDataset;
+    boolean tAccessibleViaFiles = EDStatic.config.defaultAccessibleViaFiles;
+    boolean tSubscribeToRemoteErddapDataset = EDStatic.config.subscribeToRemoteErddapDataset;
     boolean tRedirect = true;
     StringArray tOnChange = new StringArray();
     String tFgdcFile = null;
@@ -108,51 +127,50 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
       String localTags = tags.substring(startOfTagsLength);
 
       // try to make the tag names as consistent, descriptive and readable as possible
-      if (localTags.equals("<reloadEveryNMinutes>")) {
-      } else if (localTags.equals("</reloadEveryNMinutes>"))
-        tReloadEveryNMinutes = String2.parseInt(content);
-      else if (localTags.equals("<updateEveryNMillis>")) {
-      } else if (localTags.equals("</updateEveryNMillis>"))
-        tUpdateEveryNMillis = String2.parseInt(content);
+      switch (localTags) {
+        case "<reloadEveryNMinutes>",
+            "<redirect>",
+            "<dimensionValuesInMemory>",
+            "<nThreads>",
+            "<defaultGraphQuery>",
+            "<defaultDataQuery>",
+            "<iso19115File>",
+            "<fgdcFile>",
+            "<onChange>",
+            "<sourceUrl>",
+            "<subscribeToRemoteErddapDataset>",
+            "<accessibleViaFiles>",
+            "<accessibleViaWMS>",
+            "<graphsAccessibleTo>",
+            "<updateEveryNMillis>" -> {}
+        case "</reloadEveryNMinutes>" -> tReloadEveryNMinutes = String2.parseInt(content);
+        case "</updateEveryNMillis>" -> tUpdateEveryNMillis = String2.parseInt(content);
 
-      // Since this erddap can never be logged in to the remote ERDDAP,
-      // it can never get dataset info from the remote erddap dataset (which should have restricted
-      // access).
-      // Plus there is no way to pass accessibleTo info between ERDDAP's (but not to users).
-      // So there is currently no way to make this work.
-      else if (localTags.equals("<accessibleTo>")) {
-      } else if (localTags.equals("</accessibleTo>")) tAccessibleTo = content;
-      else if (localTags.equals("<graphsAccessibleTo>")) {
-      } else if (localTags.equals("</graphsAccessibleTo>")) tGraphsAccessibleTo = content;
-      else if (localTags.equals("<accessibleViaWMS>")) {
-      } else if (localTags.equals("</accessibleViaWMS>"))
-        tAccessibleViaWMS = String2.parseBoolean(content);
-      else if (localTags.equals("<accessibleViaFiles>")) {
-      } else if (localTags.equals("</accessibleViaFiles>"))
-        tAccessibleViaFiles = String2.parseBoolean(content);
-      else if (localTags.equals("<subscribeToRemoteErddapDataset>")) {
-      } else if (localTags.equals("</subscribeToRemoteErddapDataset>"))
-        tSubscribeToRemoteErddapDataset = String2.parseBoolean(content);
-      else if (localTags.equals("<sourceUrl>")) {
-      } else if (localTags.equals("</sourceUrl>")) tLocalSourceUrl = content;
-      else if (localTags.equals("<onChange>")) {
-      } else if (localTags.equals("</onChange>")) tOnChange.add(content);
-      else if (localTags.equals("<fgdcFile>")) {
-      } else if (localTags.equals("</fgdcFile>")) tFgdcFile = content;
-      else if (localTags.equals("<iso19115File>")) {
-      } else if (localTags.equals("</iso19115File>")) tIso19115File = content;
-      else if (localTags.equals("<defaultDataQuery>")) {
-      } else if (localTags.equals("</defaultDataQuery>")) tDefaultDataQuery = content;
-      else if (localTags.equals("<defaultGraphQuery>")) {
-      } else if (localTags.equals("</defaultGraphQuery>")) tDefaultGraphQuery = content;
-      else if (localTags.equals("<nThreads>")) {
-      } else if (localTags.equals("</nThreads>")) tnThreads = String2.parseInt(content);
-      else if (localTags.equals("<dimensionValuesInMemory>")) {
-      } else if (localTags.equals("</dimensionValuesInMemory>"))
-        tDimensionValuesInMemory = String2.parseBoolean(content);
-      else if (localTags.equals("<redirect>")) {
-      } else if (localTags.equals("</redirect>")) tRedirect = String2.parseBoolean(content);
-      else xmlReader.unexpectedTagException();
+        // Since this erddap can never be logged in to the remote ERDDAP,
+        // it can never get dataset info from the remote erddap dataset (which should have
+        // restricted
+        // access).
+        // Plus there is no way to pass accessibleTo info between ERDDAP's (but not to users).
+        // So there is currently no way to make this work.
+        case "<accessibleTo>" -> {}
+        case "</accessibleTo>" -> tAccessibleTo = content;
+        case "</graphsAccessibleTo>" -> tGraphsAccessibleTo = content;
+        case "</accessibleViaWMS>" -> tAccessibleViaWMS = String2.parseBoolean(content);
+        case "</accessibleViaFiles>" -> tAccessibleViaFiles = String2.parseBoolean(content);
+        case "</subscribeToRemoteErddapDataset>" ->
+            tSubscribeToRemoteErddapDataset = String2.parseBoolean(content);
+        case "</sourceUrl>" -> tLocalSourceUrl = content;
+        case "</onChange>" -> tOnChange.add(content);
+        case "</fgdcFile>" -> tFgdcFile = content;
+        case "</iso19115File>" -> tIso19115File = content;
+        case "</defaultDataQuery>" -> tDefaultDataQuery = content;
+        case "</defaultGraphQuery>" -> tDefaultGraphQuery = content;
+        case "</nThreads>" -> tnThreads = String2.parseInt(content);
+        case "</dimensionValuesInMemory>" ->
+            tDimensionValuesInMemory = String2.parseBoolean(content);
+        case "</redirect>" -> tRedirect = String2.parseBoolean(content);
+        default -> xmlReader.unexpectedTagException();
+      }
     }
     return new EDDGridFromErddap(
         tDatasetID,
@@ -213,6 +231,7 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
       throws Throwable {
 
     if (verbose) String2.log("\n*** constructing EDDGridFromErddap " + tDatasetID);
+    int language = EDMessages.DEFAULT_LANGUAGE;
     long constructionStartMillis = System.currentTimeMillis();
     String errorInMethod = "Error in EDDGridFromErddap(" + tDatasetID + ") constructor:\n";
 
@@ -222,7 +241,8 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     setAccessibleTo(tAccessibleTo);
     setGraphsAccessibleTo(tGraphsAccessibleTo);
     if (!tAccessibleViaWMS)
-      accessibleViaWMS = String2.canonical(MessageFormat.format(EDStatic.noXxxAr[0], "WMS"));
+      accessibleViaWMS =
+          String2.canonical(MessageFormat.format(EDStatic.messages.get(Message.NO_XXX, 0), "WMS"));
     onChange = tOnChange;
     fgdcFile = tFgdcFile;
     iso19115File = tIso19115File;
@@ -241,11 +261,11 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     redirect = tRedirect;
     nThreads = tnThreads; // interpret invalid values (like -1) as EDStatic.nGridThreads
     dimensionValuesInMemory = tDimensionValuesInMemory;
-    accessibleViaFiles = EDStatic.filesActive && tAccessibleViaFiles; // tentative. see below
+    accessibleViaFiles = EDStatic.config.filesActive && tAccessibleViaFiles; // tentative. see below
 
     // quickRestart
     Attributes quickRestartAttributes = null;
-    if (EDStatic.quickRestart
+    if (EDStatic.config.quickRestart
         && EDStatic.initialLoadDatasets()
         && File2.isFile(quickRestartFullFileName())) {
       // try to do quick initialLoadDatasets()
@@ -275,9 +295,8 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     String sourceInfoString = null;
     if (quickRestartAttributes != null) {
       PrimitiveArray sourceInfoBytes = quickRestartAttributes.get("sourceInfoBytes");
-      if (sourceInfoBytes != null && sourceInfoBytes instanceof ByteArray)
-        sourceInfoString =
-            new String(((ByteArray) sourceInfoBytes).toArray(), StandardCharsets.UTF_8);
+      if (sourceInfoBytes instanceof ByteArray ba)
+        sourceInfoString = new String(ba.toArray(), StandardCharsets.UTF_8);
     }
     if (sourceInfoString == null) sourceInfoString = SSR.getUrlResponseStringNewline(jsonUrl);
     Table table = new Table();
@@ -286,8 +305,8 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     // go through the rows of table from bottom to top
     int nRows = table.nRows();
     Attributes tSourceAttributes = new Attributes();
-    ArrayList tAxisVariables = new ArrayList();
-    ArrayList tDataVariables = new ArrayList();
+    ArrayList<EDVGridAxis> tAxisVariables = new ArrayList<>();
+    ArrayList<EDV> tDataVariables = new ArrayList<>();
     for (int row = nRows - 1; row >= 0; row--) {
 
       // "columnNames": ["Row Type", "Variable Name", "Attribute Name", "Data Type", "Value"],
@@ -306,109 +325,115 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
       String dataType = table.getStringData(3, row);
       String value = table.getStringData(4, row);
 
-      if (rowType.equals("attribute")) {
-        if (dataType.equals("String")) {
-          tSourceAttributes.add(attName, value);
-        } else {
-          PAType tPAType = PAType.fromCohortString(dataType);
-          PrimitiveArray pa = PrimitiveArray.csvFactory(tPAType, value);
-          tSourceAttributes.add(attName, pa);
+      switch (rowType) {
+        case "attribute" -> {
+          if (dataType.equals("String")) {
+            tSourceAttributes.add(attName, value);
+          } else {
+            PAType tPAType = PAType.fromCohortString(dataType);
+            PrimitiveArray pa = PrimitiveArray.csvFactory(tPAType, value);
+            tSourceAttributes.add(attName, pa);
+          }
         }
+        case "dimension" -> {
+          PrimitiveArray tSourceValues =
+              quickRestartAttributes == null
+                  ? OpendapHelper.getPrimitiveArray(dConnect, "?" + varName)
+                  : quickRestartAttributes.get(
+                      "sourceValues_" + String2.encodeVariableNameSafe(varName));
 
-      } else if (rowType.equals("dimension")) {
-        PrimitiveArray tSourceValues =
-            quickRestartAttributes == null
-                ? OpendapHelper.getPrimitiveArray(dConnect, "?" + varName)
-                : quickRestartAttributes.get(
-                    "sourceValues_" + String2.encodeVariableNameSafe(varName));
+          // deal with remote not having ioos_category, but this ERDDAP requiring it
+          LocalizedAttributes tAddAttributes = new LocalizedAttributes();
+          if (EDStatic.config.variablesMustHaveIoosCategory
+              && tSourceAttributes.getString("ioos_category") == null) {
 
-        // deal with remote not having ioos_category, but this ERDDAP requiring it
-        Attributes tAddAttributes = new Attributes();
-        if (EDStatic.variablesMustHaveIoosCategory
-            && tSourceAttributes.getString("ioos_category") == null) {
+            // guess ioos_category   (alternative is always assign "Unknown")
+            Attributes tAtts =
+                EDD.makeReadyToUseAddVariableAttributesForDatasetsXml(
+                    null, // sourceGlobalAtts not yet known
+                    tSourceAttributes,
+                    null,
+                    varName,
+                    true, // tryToAddStandardName
+                    false,
+                    true); // tryToAddColorBarMinMax, tryToFindLLAT
+            tAddAttributes.set(language, "ioos_category", tAtts.getString("ioos_category"));
+          }
 
-          // guess ioos_category   (alternative is always assign "Unknown")
-          Attributes tAtts =
-              EDD.makeReadyToUseAddVariableAttributesForDatasetsXml(
-                  null, // sourceGlobalAtts not yet known
-                  tSourceAttributes,
-                  null,
-                  varName,
-                  true, // tryToAddStandardName
-                  false,
-                  true); // tryToAddColorBarMinMax, tryToFindLLAT
-          tAddAttributes.add("ioos_category", tAtts.getString("ioos_category"));
-        }
-
-        // make an axisVariable
-        tAxisVariables.add(
-            makeAxisVariable(
-                tDatasetID,
-                -1,
-                varName,
-                varName,
-                tSourceAttributes,
-                tAddAttributes,
-                tSourceValues));
-
-        // make new tSourceAttributes
-        tSourceAttributes = new Attributes();
-
-        // a grid variable
-      } else if (rowType.equals("variable")) {
-
-        // deal with remote not having ioos_category, but this ERDDAP requiring it
-        Attributes tAddAttributes = new Attributes();
-        if (EDStatic.variablesMustHaveIoosCategory
-            && tSourceAttributes.getString("ioos_category") == null) {
-
-          // guess ioos_category   (alternative is always assign "Unknown")
-          Attributes tAtts =
-              EDD.makeReadyToUseAddVariableAttributesForDatasetsXml(
-                  null, // sourceGlobalAtts not yet known
-                  tSourceAttributes,
-                  null,
-                  varName,
-                  false, // tryToAddStandardName  since just getting ioos_category
-                  false,
-                  false); // tryToAddColorBarMinMax, tryToFindLLAT
-          tAddAttributes.add("ioos_category", tAtts.getString("ioos_category"));
-        }
-
-        // make a data variable
-        EDV edv;
-        if (varName.equals(EDV.TIME_NAME))
-          throw new RuntimeException(
-              errorInMethod + "No EDDGrid dataVariable may have destinationName=" + EDV.TIME_NAME);
-        else if (EDVTime.hasTimeUnits(tSourceAttributes, tAddAttributes))
-          edv =
-              new EDVTimeStamp(
-                  datasetID, varName, varName, tSourceAttributes, tAddAttributes, dataType);
-        else
-          edv =
-              new EDV(
-                  datasetID,
+          // make an axisVariable
+          tAxisVariables.add(
+              makeAxisVariable(
+                  tDatasetID,
+                  -1,
                   varName,
                   varName,
                   tSourceAttributes,
                   tAddAttributes,
-                  dataType,
-                  PAOne.fromDouble(Double.NaN),
-                  PAOne.fromDouble(Double.NaN)); // hard to get min and max
-        edv.extractAndSetActualRange();
-        tDataVariables.add(edv);
+                  tSourceValues));
 
-        // make new tSourceAttributes
-        tSourceAttributes = new Attributes();
+          // make new tSourceAttributes
+          tSourceAttributes = new Attributes();
 
-        // unexpected type
-      } else throw new RuntimeException("Unexpected rowType=" + rowType + ".");
+          // a grid variable
+        }
+        case "variable" -> {
+
+          // deal with remote not having ioos_category, but this ERDDAP requiring it
+          LocalizedAttributes tAddAttributes = new LocalizedAttributes();
+          if (EDStatic.config.variablesMustHaveIoosCategory
+              && tSourceAttributes.getString("ioos_category") == null) {
+
+            // guess ioos_category   (alternative is always assign "Unknown")
+            Attributes tAtts =
+                EDD.makeReadyToUseAddVariableAttributesForDatasetsXml(
+                    null, // sourceGlobalAtts not yet known
+                    tSourceAttributes,
+                    null,
+                    varName,
+                    false, // tryToAddStandardName  since just getting ioos_category
+                    false,
+                    false); // tryToAddColorBarMinMax, tryToFindLLAT
+            tAddAttributes.set(language, "ioos_category", tAtts.getString("ioos_category"));
+          }
+
+          // make a data variable
+          EDV edv;
+          if (varName.equals(EDV.TIME_NAME))
+            throw new RuntimeException(
+                errorInMethod
+                    + "No EDDGrid dataVariable may have destinationName="
+                    + EDV.TIME_NAME);
+          else if (EDVTime.hasTimeUnits(language, tSourceAttributes, tAddAttributes))
+            edv =
+                new EDVTimeStamp(
+                    datasetID, varName, varName, tSourceAttributes, tAddAttributes, dataType);
+          else
+            edv =
+                new EDV(
+                    datasetID,
+                    varName,
+                    varName,
+                    tSourceAttributes,
+                    tAddAttributes,
+                    dataType,
+                    PAOne.fromDouble(Double.NaN),
+                    PAOne.fromDouble(Double.NaN)); // hard to get min and max
+          edv.extractAndSetActualRange(language);
+          tDataVariables.add(edv);
+
+          // make new tSourceAttributes
+          tSourceAttributes = new Attributes();
+
+          // unexpected type
+        }
+        default -> throw new RuntimeException("Unexpected rowType=" + rowType + ".");
+      }
     }
     if (tAxisVariables.size() == 0) throw new RuntimeException("No axisVariables found!");
     sourceGlobalAttributes = tSourceAttributes; // at the top of table, so collected last
-    addGlobalAttributes = new Attributes();
+    addGlobalAttributes = new LocalizedAttributes();
     combinedGlobalAttributes =
-        new Attributes(addGlobalAttributes, sourceGlobalAttributes); // order is important
+        new LocalizedAttributes(addGlobalAttributes, sourceGlobalAttributes); // order is important
     combinedGlobalAttributes.removeValue("\"null\"");
 
     int nav = tAxisVariables.size();
@@ -417,11 +442,15 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
       // reverse the order, since read (above) from bottom to top
       axisVariables[av] = (EDVGridAxis) tAxisVariables.get(nav - av - 1);
       String tName = axisVariables[av].destinationName();
-      if (tName.equals(EDV.LON_NAME)) lonIndex = av;
-      else if (tName.equals(EDV.LAT_NAME)) latIndex = av;
-      else if (tName.equals(EDV.ALT_NAME)) altIndex = av;
-      else if (tName.equals(EDV.DEPTH_NAME)) depthIndex = av;
-      else if (tName.equals(EDV.TIME_NAME)) timeIndex = av;
+      switch (tName) {
+        case EDV.LON_NAME -> lonIndex = av;
+        case EDV.LAT_NAME -> latIndex = av;
+        case EDV.ALT_NAME, EDV.PRESSURE_NAME -> altIndex = av;
+        case EDV.DEPTH_NAME -> depthIndex = av;
+        case EDV.TIME_NAME -> timeIndex = av;
+      }
+      String ioosCategory = axisVariables[av].sourceAttributes().getString("ioos_category");
+      if (ioosCategory.equals(EDV.PRESSURE_LONGNAME)) altIndex = av;
     }
 
     int ndv = tDataVariables.size();
@@ -436,7 +465,7 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     // finalize accessibleViaFiles
     sourceErddapVersion = getRemoteErddapVersion(localSourceUrl);
     if (accessibleViaFiles) {
-      if (sourceErddapVersion < 2.10) {
+      if (sourceErddapVersion.isLowerThan(EDStatic.getSemver("2.10"))) {
         accessibleViaFiles = false;
         String2.log(
             "accessibleViaFiles=false because remote ERDDAP version is <v2.10, so no support for /files/.csv .");
@@ -469,10 +498,10 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
         quickRestartAttributes.set("creationTimeMillis", "" + creationTimeMillis);
         quickRestartAttributes.set(
             "sourceInfoBytes", ByteArray.fromString(sourceInfoString)); // String -> UTF-8 bytes
-        for (int av = 0; av < axisVariables.length; av++) {
+        for (EDVGridAxis axisVariable : axisVariables) {
           quickRestartAttributes.set(
-              "sourceValues_" + String2.encodeVariableNameSafe(axisVariables[av].sourceName()),
-              axisVariables[av].sourceValues());
+              "sourceValues_" + String2.encodeVariableNameSafe(axisVariable.sourceName()),
+              axisVariable.sourceValues());
         }
         File2.makeDirectory(File2.getDirectory(quickRestartFullFileName()));
         NcHelper.writeAttributesToNc3(quickRestartFullFileName(), quickRestartAttributes);
@@ -488,7 +517,7 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     long cTime = System.currentTimeMillis() - constructionStartMillis;
     if (verbose)
       String2.log(
-          (debugMode ? "\n" + toString() : "")
+          (debugMode ? "\n" + this : "")
               + "\n*** EDDGridFromErddap "
               + datasetID
               + " constructor finished. TIME="
@@ -561,7 +590,7 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     int newSize = dad.getSize();
     if (newSize < oldSize)
       throw new WaitThenTryAgainException(
-          EDStatic.simpleBilingual(language, EDStatic.waitThenTryAgainAr)
+          EDStatic.simpleBilingual(language, Message.WAIT_THEN_TRY_AGAIN)
               + "\n("
               + msg
               + "["
@@ -615,7 +644,7 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     }
     if (oldValues.elementType() != newValues.elementType())
       throw new WaitThenTryAgainException(
-          EDStatic.simpleBilingual(language, EDStatic.waitThenTryAgainAr)
+          EDStatic.simpleBilingual(language, Message.WAIT_THEN_TRY_AGAIN)
               + "\n("
               + msg
               + edvga.destinationName()
@@ -629,7 +658,7 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     // ensure last old value is unchanged
     if (oldValues.getDouble(oldSize - 1) != newValues.getDouble(0)) // they should be exactly equal
     throw new WaitThenTryAgainException(
-          EDStatic.simpleBilingual(language, EDStatic.waitThenTryAgainAr)
+          EDStatic.simpleBilingual(language, Message.WAIT_THEN_TRY_AGAIN)
               + "\n("
               + msg
               + edvga.destinationName()
@@ -665,7 +694,7 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     String error = edvga.isAscending() ? newValues.isAscending() : newValues.isDescending();
     if (error.length() > 0)
       throw new WaitThenTryAgainException(
-          EDStatic.simpleBilingual(language, EDStatic.waitThenTryAgainAr)
+          EDStatic.simpleBilingual(language, Message.WAIT_THEN_TRY_AGAIN)
               + "\n("
               + edvga.destinationName()
               + " was "
@@ -732,12 +761,15 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     edvga.setDestinationMinMax(newMin, newMax);
     edvga.setIsEvenlySpaced(newIsEvenlySpaced);
     edvga.initializeAverageSpacingAndCoarseMinMax();
-    edvga.setActualRangeFromDestinationMinMax();
+    edvga.setActualRangeFromDestinationMinMax(language);
     if (edvga instanceof EDVTimeGridAxis)
       combinedGlobalAttributes.set(
+          language,
           "time_coverage_end",
           Calendar2.epochSecondsToLimitedIsoStringT(
-              edvga.combinedAttributes().getString(EDV.TIME_PRECISION), newMax.getDouble(), ""));
+              edvga.combinedAttributes().getString(language, EDV.TIME_PRECISION),
+              newMax.getDouble(),
+              ""));
     edvga.clearSliderCsvValues(); // do last, to force recreation next time needed
 
     updateCount++;
@@ -762,13 +794,8 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
 
   /** This returns the source ERDDAP's version number, e.g., 1.22 */
   @Override
-  public double sourceErddapVersion() {
+  public Semver sourceErddapVersion() {
     return sourceErddapVersion;
-  }
-
-  @Override
-  public int intSourceErddapVersion() {
-    return Math2.roundToInt(sourceErddapVersion * 100);
   }
 
   /** This returns the local version of the source ERDDAP's url. */
@@ -809,7 +836,6 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     if (verbose) String2.log("EDDGridFromErddap.sibling " + tLocalSourceUrl);
 
     int nAv = axisVariables.length;
-    int nDv = dataVariables.length;
 
     // need a unique datasetID for sibling
     //  so cached .das .dds axis values are stored separately.
@@ -848,7 +874,6 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     if (shareInfo) {
 
       // ensure similar
-      boolean testAV0 = false;
       String results = similar(newEDDGrid, firstAxisToMatch, matchAxisNDigits, false);
       if (results.length() > 0) throw new RuntimeException("Error in EDDGrid.sibling: " + results);
 
@@ -864,12 +889,6 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
       // shareInfo  (the EDD variables)
       newEDDGrid.dataVariableSourceNames = dataVariableSourceNames();
       newEDDGrid.dataVariableDestinationNames = dataVariableDestinationNames();
-      newEDDGrid.title = title();
-      newEDDGrid.summary = summary();
-      newEDDGrid.institution = institution();
-      newEDDGrid.infoUrl = infoUrl();
-      newEDDGrid.cdmDataType = cdmDataType();
-      newEDDGrid.searchBytes = searchBytes();
       // not sourceUrl, which will be different
       newEDDGrid.sourceGlobalAttributes = sourceGlobalAttributes();
       newEDDGrid.addGlobalAttributes = addGlobalAttributes();
@@ -882,7 +901,7 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
   /**
    * This gets data (not yet standardized) from the data source for this EDDGrid. Because this is
    * called by GridDataAccessor, the request won't be the full user's request, but will be a partial
-   * request (for less than EDStatic.partialRequestMaxBytes).
+   * request (for less than EDStatic.config.partialRequestMaxBytes).
    *
    * @param language the index of the selected language
    * @param tDirTable If EDDGridFromFiles, this MAY be the dirTable, else null.
@@ -931,29 +950,27 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
         throw t instanceof WaitThenTryAgainException
             ? t
             : new WaitThenTryAgainException(
-                EDStatic.simpleBilingual(language, EDStatic.waitThenTryAgainAr)
+                EDStatic.simpleBilingual(language, Message.WAIT_THEN_TRY_AGAIN)
                     + "\n("
-                    + EDStatic.errorFromDataSource
-                    + t.toString()
+                    + EDMessages.errorFromDataSource
+                    + t
                     + ")",
                 t);
       }
       if (pa.length != axisVariables.length + 1)
         throw new WaitThenTryAgainException(
-            EDStatic.simpleBilingual(language, EDStatic.waitThenTryAgainAr)
+            EDStatic.simpleBilingual(language, Message.WAIT_THEN_TRY_AGAIN)
                 + "\n(Details: An unexpected data structure was returned from the source.)");
       results[axisVariables.length + dv] = pa[0];
       if (dv == 0) {
         // I think GridDataAccessor compares observed and expected axis values
-        for (int av = 0; av < axisVariables.length; av++) {
-          results[av] = pa[av + 1];
-        }
+        System.arraycopy(pa, 1, results, 0, axisVariables.length);
       } else {
         for (int av = 0; av < axisVariables.length; av++) {
           String tError = results[av].almostEqual(pa[av + 1]);
           if (tError.length() > 0)
             throw new WaitThenTryAgainException(
-                EDStatic.simpleBilingual(language, EDStatic.waitThenTryAgainAr)
+                EDStatic.simpleBilingual(language, Message.WAIT_THEN_TRY_AGAIN)
                     + "\n(Details: The axis values for dataVariable=0,axis="
                     + av
                     + "\ndon't equal the axis values for dataVariable="
@@ -967,6 +984,56 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
       }
     }
     return results;
+  }
+
+  private void getFilesForSubdir(String subDir, Table resultsTable, Queue<String> subdirs)
+      throws Exception {
+    String url =
+        String2.replaceAll(localSourceUrl, "/griddap/", "/files/")
+            + "/"
+            + subDir
+            + (subDir.length() > 0 ? "/" : "")
+            + ".csv";
+    BufferedReader reader = SSR.getBufferedUrlReader(url);
+    Table table = new Table();
+    table.readASCII(
+        url, reader, "", "", 0, 1, ",", null, null, null, null,
+        false); // testColumns[], testMin[], testMax[], loadColumns[], simplify)
+    table.setColumn(1, new LongArray(table.getColumn(1)));
+    table.setColumn(2, new LongArray(table.getColumn(2)));
+    StringArray names = (StringArray) table.getColumn(0);
+    for (int row = 0; row < table.nRows(); row++) {
+      String name = names.get(row);
+      if (name.endsWith("/")) {
+        subdirs.add(
+            subDir + (subDir.length() > 0 ? "/" : "") + name.substring(0, name.length() - 1));
+      } else {
+        resultsTable.addStringData(0, subDir + name);
+        resultsTable.addStringData(
+            1,
+            String2.replaceAll(localSourceUrl, "/griddap/", "/files/") + "/" + subDir + "/" + name);
+        resultsTable.addLongData(2, table.getLongData(1, row));
+        resultsTable.addLongData(3, table.getLongData(2, row));
+      }
+    }
+  }
+
+  @Override
+  public Table getFilesUrlList(HttpServletRequest request, String loggedInAs, int language)
+      throws Throwable {
+    Table resultsTable = FileVisitorDNLS.makeEmptyTable();
+    Queue<String> subdirs = new ArrayDeque<>();
+    subdirs.add("");
+    while (subdirs.size() > 0) {
+      String subdir = subdirs.remove();
+      getFilesForSubdir(subdir, resultsTable, subdirs);
+    }
+    return resultsTable;
+  }
+
+  @Override
+  public String getFilesetUrl(HttpServletRequest request, String loggedInAs, int language) {
+    return String2.replaceAll(localSourceUrl, "/griddap/", "/files/") + "/";
   }
 
   /**
@@ -1077,7 +1144,7 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
     "   send an email to the admin asking that s/he add onChange tags to the datasets.\n" +
     "   See the EDDGridFromErddap documentation.\n" +
     " * The XML needed for EDDGridFromErddap in datasets.xml has few options.  See\n" +
-    "   https://erddap.github.io/setupDatasetsXml.html#EDDGridFromErddap .\n" +
+    "   https://erddap.github.io/docs/server-admin/datasets#eddfromerddap .\n" +
     "   If you want to alter a dataset's metadata or make other changes to a dataset,\n" +
     "   use EDDGridFromDap to access the dataset instead of EDDGridFromErddap.\n" +
     "-->\n");
@@ -1125,10 +1192,13 @@ public class EDDGridFromErddap extends EDDGrid implements FromErddap {
       datasetIdCol = table.findColumn("Dataset ID"); // throws exception if none
 
       sb.append(
-          "\n<!-- Of the datasets above, the following datasets are EDDGridFromErddap's at the remote ERDDAP.\n"
-              + "It would be best if you contacted the remote ERDDAP's administrator and requested the dataset XML\n"
-              + "that is being using for these datasets so your ERDDAP can access the original ERDDAP source.\n"
-              + "The remote EDDGridFromErddap datasets are:\n");
+          """
+
+                      <!-- Of the datasets above, the following datasets are EDDGridFromErddap's at the remote ERDDAP.
+                      It would be best if you contacted the remote ERDDAP's administrator and requested the dataset XML
+                      that is being using for these datasets so your ERDDAP can access the original ERDDAP source.
+                      The remote EDDGridFromErddap datasets are:
+                      """);
       if (datasetIdCol.size() == 0) sb.append("(none)");
       else sb.append(String2.noLongLinesAtSpace(datasetIdCol.toString(), 80, ""));
       sb.append("\n-->\n");

@@ -7,6 +7,8 @@ package gov.noaa.pfel.erddap.variable;
 import com.cohort.array.Attributes;
 import com.cohort.array.PAOne;
 import com.cohort.array.PrimitiveArray;
+import gov.noaa.pfel.erddap.dataset.metadata.LocalizedAttributes;
+import gov.noaa.pfel.erddap.util.EDMessages;
 
 /**
  * This class holds information about an altitude grid axis variable.
@@ -28,42 +30,68 @@ public class EDVAltGridAxis extends EDVGridAxis {
    *     from combinedAttributes. If this is null, an empty addAttributes will be created.
    * @param tSourceValues has the values from the source. This can't be a StringArray. There must be
    *     at least one element.
+   * @param isPressure boolean flag used to run this constructor to build pressure axis variable
    * @throws Throwable if trouble
    */
   public EDVAltGridAxis(
       String tParentDatasetID,
       String tSourceName,
       Attributes tSourceAttributes,
-      Attributes tAddAttributes,
-      PrimitiveArray tSourceValues)
+      LocalizedAttributes tAddAttributes,
+      PrimitiveArray tSourceValues,
+      boolean isPressure)
       throws Throwable {
-
     super(
-        tParentDatasetID, tSourceName, ALT_NAME, tSourceAttributes, tAddAttributes, tSourceValues);
+        tParentDatasetID,
+        tSourceName,
+        isPressure ? PRESSURE_NAME : ALT_NAME,
+        tSourceAttributes,
+        tAddAttributes,
+        tSourceValues);
 
+    // The attributes this gets/sets should not need to be localized (max/min
+    // value for example). Just use the default language.
+    int language = EDMessages.DEFAULT_LANGUAGE;
     if (destinationDataType().equals("String"))
       throw new RuntimeException(
           "datasets.xml error: "
-              + "The destination dataType for the altitude variable must be a numeric dataType.");
+              + "The destination dataType for the variable must be a numeric dataType.");
 
-    longName = ALT_LONGNAME;
-    units = ALT_UNITS;
-    combinedAttributes.set("_CoordinateAxisType", "Height"); // unidata
-    combinedAttributes.set("_CoordinateZisPositive", "up"); // unidata
-    combinedAttributes.set("axis", "Z");
-    combinedAttributes.set("ioos_category", LOCATION_CATEGORY);
-    combinedAttributes.set("long_name", longName);
-    combinedAttributes.set("positive", "up"); // cf
-    combinedAttributes.set("standard_name", ALT_STANDARD_NAME);
-    EDVAlt.ensureUnitsAreM(combinedAttributes.getString("units"), "altitude", "up");
-    combinedAttributes.set("units", units);
+    if (isPressure) {
+      longName = PRESSURE_LONGNAME;
+      units = combinedAttributes.getString(language, "units");
+      if (units == null) units = PRESSURE_UNITS;
+      combinedAttributes.set(language, "_CoordinateAxisType", "Height"); // unidata
+      combinedAttributes.set(language, "_CoordinateZisPositive", "down"); // unidata
+      combinedAttributes.set(language, "axis", "Z");
+      combinedAttributes.set(language, "ioos_category", PRESSURE_LONGNAME);
+      combinedAttributes.set(language, "long_name", PRESSURE_LONGNAME);
+      combinedAttributes.set(language, "positive", "down"); // cf
+      combinedAttributes.set(language, "standard_name", PRESSURE_STANDARD_NAME);
+      EDVAlt.ensureUnitsArePressure(
+          combinedAttributes.getString(language, "units"), "variable", "down");
+      combinedAttributes.set(language, "units", units);
+
+    } else {
+      longName = ALT_LONGNAME;
+      units = ALT_UNITS;
+      combinedAttributes.set(language, "_CoordinateAxisType", "Height"); // unidata
+      combinedAttributes.set(language, "_CoordinateZisPositive", "up"); // unidata
+      combinedAttributes.set(language, "axis", "Z");
+      combinedAttributes.set(language, "ioos_category", LOCATION_CATEGORY);
+      combinedAttributes.set(language, "long_name", longName);
+      combinedAttributes.set(language, "positive", "up"); // cf
+      combinedAttributes.set(language, "standard_name", ALT_STANDARD_NAME);
+      EDVAlt.ensureUnitsAreM(combinedAttributes.getString(language, "units"), "altitude", "up");
+      combinedAttributes.set(language, "units", units);
+    }
 
     if (destinationMin.compareTo(destinationMax) > 0) {
       PAOne d1 = destinationMin;
       destinationMin = destinationMax;
       destinationMax = d1;
     }
-    setActualRangeFromDestinationMinMax();
+    setActualRangeFromDestinationMinMax(language);
     initializeAverageSpacingAndCoarseMinMax();
     // no need to deal with missingValue stuff, since gridAxis can't have mv's
   }

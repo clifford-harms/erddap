@@ -6,22 +6,23 @@ package com.cohort.array;
 
 import com.cohort.util.File2;
 import com.cohort.util.Math2;
-import com.cohort.util.MustBe;
 import com.cohort.util.SimpleException;
 import com.cohort.util.String2;
-import com.cohort.util.StringHolder;
-import com.cohort.util.StringHolderComparator;
-import com.cohort.util.StringHolderComparatorIgnoreCase;
+import com.google.common.collect.ImmutableList;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.RandomAccessFile;
 import java.math.BigInteger;
 import java.net.URL;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,6 +31,7 @@ import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 import ucar.ma2.StructureData;
@@ -37,8 +39,8 @@ import ucar.ma2.StructureData;
 /**
  * StringArray is a thin shell over a String[] with methods like ArrayList's methods; it extends
  * PrimitiveArray. All of the methods which add strings to StringArray (e.g., add()), use
- * String2.canonicalStringHolder(), to ensure that canonical Strings are stored (to save memory if
- * there are duplicates).
+ * String2.canonical(), to ensure that canonical Strings are stored (to save memory if there are
+ * duplicates).
  *
  * <p>This class uses "" to represent a missing value (NaN).
  *
@@ -46,9 +48,8 @@ import ucar.ma2.StructureData;
  */
 public class StringArray extends PrimitiveArray {
 
-  static StringHolderComparator stringHolderComparator = new StringHolderComparator();
-  static StringHolderComparatorIgnoreCase stringHolderComparatorIgnoreCase =
-      new StringHolderComparatorIgnoreCase();
+  static final StringComparatorIgnoreCase stringComparatorIgnoreCase =
+      new StringComparatorIgnoreCase();
 
   /**
    * This returns the number of bytes per element for this PrimitiveArray. The value for "String"
@@ -89,10 +90,9 @@ public class StringArray extends PrimitiveArray {
               + ") >= size ("
               + size
               + ").");
-    StringHolder sh = array[index];
+    String sh = array[index];
     if (sh == null) return true;
-    char car[] = sh.charArray();
-    return car == null || car.length == 0;
+    return sh.length() == 0;
   }
 
   /**
@@ -113,11 +113,11 @@ public class StringArray extends PrimitiveArray {
    * is increased, the PrimitiveArray will use a different array for storage. Active elements won't
    * be null, but string in an element may be null (but that's not fully supported/tested).
    */
-  protected StringHolder[] array;
+  protected String[] array;
 
   /** A constructor for a capacity of 8 elements. The initial 'size' will be 0. */
   public StringArray() {
-    array = new StringHolder[8];
+    array = new String[8];
   }
 
   /**
@@ -128,7 +128,7 @@ public class StringArray extends PrimitiveArray {
    */
   public StringArray(final PrimitiveArray primitiveArray) {
     Math2.ensureMemoryAvailable(16L * primitiveArray.size(), "StringArray");
-    array = new StringHolder[primitiveArray.size()]; // exact size
+    array = new String[primitiveArray.size()]; // exact size
     append(primitiveArray);
   }
 
@@ -142,10 +142,10 @@ public class StringArray extends PrimitiveArray {
   public StringArray(final int capacity, final boolean active) {
     Math2.ensureMemoryAvailable(
         16L * capacity, "StringArray"); // 16 is lame estimate of space needed per String
-    array = new StringHolder[capacity];
+    array = new String[capacity];
     if (active) {
       size = capacity;
-      for (int i = 0; i < size; i++) array[i] = String2.STRING_HOLDER_ZERO;
+      for (int i = 0; i < size; i++) array[i] = "";
     }
   }
 
@@ -158,9 +158,21 @@ public class StringArray extends PrimitiveArray {
    */
   public StringArray(final String[] anArray) {
     int al = anArray.length;
-    array = new StringHolder[al];
+    array = new String[al];
     size = 0;
-    for (int i = 0; i < al; i++) add(anArray[i]);
+    for (String s : anArray) add(s);
+  }
+
+  /**
+   * A constructor which gets values from an ImmutableList<String>.
+   *
+   * @param anArray
+   */
+  public StringArray(final ImmutableList<String> immutableList) {
+    int al = immutableList.size();
+    array = new String[al];
+    size = 0;
+    for (int i = 0; i < al; i++) add(immutableList.get(i));
   }
 
   /**
@@ -170,10 +182,9 @@ public class StringArray extends PrimitiveArray {
    */
   public StringArray(final Object[] anArray) {
     final int al = anArray.length;
-    array = new StringHolder[al];
+    array = new String[al];
     size = 0;
-    for (int i = 0; i < al; i++)
-      add(anArray[i] == null ? String2.EMPTY_STRING : anArray[i].toString());
+    for (Object o : anArray) add(o == null ? String2.EMPTY_STRING : o.toString());
   }
 
   /**
@@ -182,8 +193,8 @@ public class StringArray extends PrimitiveArray {
    * @param iterator which needs to be thread-safe if the backing data store may be changed by
    *     another thread (e.g., use ConcurrentHashMap instead of HashMap).
    */
-  public StringArray(final Iterator iterator) {
-    array = new StringHolder[8];
+  public StringArray(final Iterator<?> iterator) {
+    array = new String[8];
     while (iterator.hasNext()) {
       add(iterator.next().toString());
     }
@@ -195,8 +206,8 @@ public class StringArray extends PrimitiveArray {
    * @param enumeration which needs to be thread-safe if the backing data store may be changed by
    *     another thread (e.g., use ConcurrentHashMap instead of HashMap).
    */
-  public StringArray(final Enumeration enumeration) {
-    array = new StringHolder[8];
+  public StringArray(final Enumeration<?> enumeration) {
+    array = new String[8];
     while (enumeration.hasMoreElements()) {
       add(enumeration.nextElement().toString());
     }
@@ -222,18 +233,6 @@ public class StringArray extends PrimitiveArray {
   public StringArray fromUTF8() {
     for (int i = 0; i < size; i++) set(i, String2.utf8StringToString(get(i)));
     // String2.log(">>after fromUTF8: " + toNccsv127AttString());
-    return this;
-  }
-
-  /**
-   * A little weird: A special method which encodes all the Unicode strings in this to UTF-8 bytes
-   * (stored as strings). See fromUTF8().
-   *
-   * @return this for convenience
-   */
-  public StringArray toUTF8() {
-    for (int i = 0; i < size; i++) set(i, String2.stringToUtf8String(get(i)));
-    // String2.log(">>after toUTF8: " + toNccsv127AttString());
     return this;
   }
 
@@ -320,7 +319,7 @@ public class StringArray extends PrimitiveArray {
         File2.length(fileName), "StringArray.fromFile"); // canonical may lessen memory requirement
     final StringArray sa = new StringArray();
     try (final BufferedReader bufferedReader =
-        File2.getDecompressedBufferedFileReader(fileName, charset); ) {
+        File2.getDecompressedBufferedFileReader(fileName, charset)) {
       String s = bufferedReader.readLine();
       while (s != null) { // null = end-of-file
         sa.addNotCanonical(s);
@@ -368,7 +367,8 @@ public class StringArray extends PrimitiveArray {
    * @throws Exception if trouble (e.g., file can't be created). If trouble, this will delete any
    *     partial file.
    */
-  public void toFile(final String fileName, String charset, String lineSeparator) throws Exception {
+  public void toFile(final String fileName, Charset charset, String lineSeparator)
+      throws Exception {
 
     if (lineSeparator == null || lineSeparator.length() == 0) lineSeparator = String2.lineSeparator;
     final boolean append = false;
@@ -379,8 +379,14 @@ public class StringArray extends PrimitiveArray {
     BufferedWriter bufferedWriter = null;
     try {
       // open the file
-      if (charset == null || charset.length() == 0) charset = File2.ISO_8859_1;
-      bufferedWriter = File2.getBufferedWriter(new FileOutputStream(fileName, append), charset);
+      if (charset == null) charset = StandardCharsets.ISO_8859_1;
+      bufferedWriter =
+          File2.getBufferedWriter(
+              Files.newOutputStream(
+                  Paths.get(fileName),
+                  StandardOpenOption.CREATE,
+                  append ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING),
+              charset);
 
       // write the text to the file
       for (int i = 0; i < size; i++) {
@@ -494,7 +500,7 @@ public class StringArray extends PrimitiveArray {
       sa.ensureCapacity(willFind);
       sa.size = willFind;
     }
-    StringHolder tar[] = sa.array;
+    String[] tar = sa.array;
     if (stride == 1) {
       System.arraycopy(array, startIndex, tar, 0, willFind);
     } else {
@@ -536,11 +542,9 @@ public class StringArray extends PrimitiveArray {
     ensureCapacity(size + 1L);
     array[size++] =
         value == null
-            ? String2.STRING_HOLDER_NULL
+            ? null
             : // quick, saves time
-            value.length() == 0
-                ? String2.STRING_HOLDER_ZERO
-                : String2.canonicalStringHolder(new StringHolder(value));
+            value.length() == 0 ? "" : String2.canonical(value);
   }
 
   /**
@@ -564,30 +568,31 @@ public class StringArray extends PrimitiveArray {
     add(sd.getScalarString(memberName));
   }
 
-  /* *   //CURRENTLY NOT NEEDED and because it is tightly coupled with how this class is currently implemented.
-   * This adds an item to the array (increasing 'size' by 1).
-   *
-   * @param value the value to be added to the array
-   * /
-  public void add(StringHolder value) {
-      if (size == array.length) //if we're at capacity
-          ensureCapacity(size + 1L);
-      array[size++] = value == null? String2.STRING_HOLDER_NULL : //quick, saves time
-                      String2.canonicalStringHolder(value);
-  }
+  /* *   //CURRENTLY NOT NEEDED and because it is tightly coupled with how this class is
+  currently implemented.
+     * This adds an item to the array (increasing 'size' by 1).
+     *
+     * @param value the value to be added to the array
+     * /
+    public void add(StringHolder value) {
+        if (size == array.length) //if we're at capacity
+            ensureCapacity(size + 1L);
+        array[size++] = value == null? String2.STRING_HOLDER_NULL : //quick, saves time
+                        String2.canonical(value);
+    }
 
-  / **
-   * Use this for temporary arrays to add an item to the array (increasing 'size' by 1)
-   * without using String2.canonical.
-   *
-   * @param value the value to be added to the array
-   * /
-  public void addNotCanonical(StringHolder value) {
-      if (size == array.length) //if we're at capacity
-          ensureCapacity(size + 1L);
-      //still do most common canonicallization
-      array[size++] = value == null? String2.STRING_HOLDER_NULL : value;
-  } */
+    / **
+     * Use this for temporary arrays to add an item to the array (increasing 'size' by 1)
+     * without using String2.canonical.
+     *
+     * @param value the value to be added to the array
+     * /
+    public void addNotCanonical(StringHolder value) {
+        if (size == array.length) //if we're at capacity
+            ensureCapacity(size + 1L);
+        //still do most common canonicallization
+        array[size++] = value == null? String2.STRING_HOLDER_NULL : value;
+    } */
 
   /**
    * Use this for temporary arrays to add an item to the array (increasing 'size' by 1) without
@@ -599,10 +604,7 @@ public class StringArray extends PrimitiveArray {
     if (size == array.length) // if we're at capacity
     ensureCapacity(size + 1L);
     // still do most common canonicallization
-    array[size++] =
-        value == null
-            ? String2.STRING_HOLDER_NULL
-            : value.length() == 0 ? String2.STRING_HOLDER_ZERO : new StringHolder(value);
+    array[size++] = value == null ? null : value.length() == 0 ? "" : value;
   }
 
   /** This trims each of the strings. */
@@ -625,7 +627,7 @@ public class StringArray extends PrimitiveArray {
 
   /** This makes sure all of the values are the canonical values. */
   public void makeCanonical() {
-    for (int i = 0; i < size; i++) array[i] = String2.canonicalStringHolder(array[i]);
+    for (int i = 0; i < size; i++) array[i] = String2.canonical(array[i]);
   }
 
   /**
@@ -637,7 +639,7 @@ public class StringArray extends PrimitiveArray {
   public int makeUnique() {
     final int n = size();
     int nChanged = 0;
-    HashSet<String> hs = toHashSet();
+    Set<String> hs = toHashSet();
     for (int i = 0; i < n - 1; i++) {
       String si = get(i);
       int add = 2;
@@ -664,7 +666,7 @@ public class StringArray extends PrimitiveArray {
   public void add(final String sar[]) {
     final int otherSize = sar.length;
     ensureCapacity(size + (long) otherSize);
-    for (int i = 0; i < otherSize; i++) add(sar[i]);
+    for (String s : sar) add(s);
   }
 
   /**
@@ -678,7 +680,7 @@ public class StringArray extends PrimitiveArray {
     if (n < 0)
       throw new IllegalArgumentException(
           MessageFormat.format(ArrayAddN, getClass().getSimpleName(), "" + n));
-    StringHolder sh = String2.canonicalStringHolder(new StringHolder(value));
+    String sh = String2.canonical(value);
     ensureCapacity(size + (long) n);
     Arrays.fill(array, size, size + n, sh);
     size += n;
@@ -873,8 +875,7 @@ public class StringArray extends PrimitiveArray {
   public int removeEmptyAtEnd() {
     int last = size;
     while (last > 0) {
-      char[] car = array[last - 1].charArray();
-      if (car == null || car.length == 0) last--;
+      if (array[last - 1] == null || array[last - 1].length() == 0) last--;
       else break;
     }
     removeRange(last, size);
@@ -889,8 +890,7 @@ public class StringArray extends PrimitiveArray {
   public int removeIfNothing() {
     int nGood = 0;
     for (int po = 0; po < size; po++) {
-      char[] car = array[po].charArray();
-      if (car != null && car.length > 0) {
+      if (array[po] != null && array[po].length() > 0) {
         if (po > nGood) array[nGood] = array[po];
         nGood++;
       }
@@ -940,7 +940,7 @@ public class StringArray extends PrimitiveArray {
 
     // store the range to be moved
     final int nToMove = last - first;
-    final StringHolder[] temp = new StringHolder[nToMove];
+    final String[] temp = new String[nToMove];
     System.arraycopy(array, first, temp, 0, nToMove);
 
     // if moving to left...    (draw diagram to visualize this)
@@ -991,7 +991,7 @@ public class StringArray extends PrimitiveArray {
       int newCapacity = (int) Math.min(Integer.MAX_VALUE - 1, array.length + (long) array.length);
       if (newCapacity < minCapacity) newCapacity = (int) minCapacity; // safe since checked above
       Math2.ensureMemoryAvailable(8L * newCapacity, "StringArray"); // 8L is guess
-      StringHolder[] newArray = new StringHolder[newCapacity];
+      String[] newArray = new String[newCapacity];
       System.arraycopy(array, 0, newArray, 0, size);
       array = newArray; // do last to minimize concurrency problems
     }
@@ -1006,7 +1006,7 @@ public class StringArray extends PrimitiveArray {
   public String[] toArray() {
     Math2.ensureMemoryAvailable(8L * size, "StringArray.toArray"); // 8L is guess
     String[] tArray = new String[size];
-    for (int i = 0; i < size; i++) tArray[i] = array[i].string();
+    for (int i = 0; i < size; i++) tArray[i] = array[i];
     return tArray;
   }
 
@@ -1055,24 +1055,6 @@ public class StringArray extends PrimitiveArray {
     if (index >= size)
       throw new IllegalArgumentException(
           String2.ERROR + " in StringArray.get: index (" + index + ") >= size (" + size + ").");
-    return array[index].string();
-  }
-
-  /**
-   * This gets a specified element.
-   *
-   * @param index 0 ... size-1
-   * @return the specified element
-   */
-  public StringHolder getStringHolder(final int index) {
-    if (index >= size)
-      throw new IllegalArgumentException(
-          String2.ERROR
-              + " in StringArray.getStringHolder: index ("
-              + index
-              + ") >= size ("
-              + size
-              + ").");
     return array[index];
   }
 
@@ -1086,7 +1068,7 @@ public class StringArray extends PrimitiveArray {
     if (index >= size)
       throw new IllegalArgumentException(
           String2.ERROR + " in StringArray.set: index (" + index + ") >= size (" + size + ").");
-    array[index] = String2.canonicalStringHolder(new StringHolder(value));
+    array[index] = String2.canonical(value);
   }
 
   /**
@@ -1309,12 +1291,7 @@ public class StringArray extends PrimitiveArray {
   @Override
   public int indexOf(final String lookFor, final int startIndex) {
     if (lookFor == null || startIndex >= size) return -1;
-    final char[] lookForc = lookFor.toCharArray();
-    for (int i = startIndex; i < size; i++)
-      if (Arrays.equals(
-          array[i].charArray(),
-          lookForc)) // could use == if assume canonical; it's okay if either/both c[] are null
-      return i;
+    for (int i = startIndex; i < size; i++) if (lookFor.equals(array[i])) return i;
     return -1;
   }
 
@@ -1361,11 +1338,9 @@ public class StringArray extends PrimitiveArray {
               + ") >= size ("
               + size
               + ").");
-    final char[] lookForc = lookFor.toCharArray();
     for (int i = startIndex; i >= 0; i--)
-      if (Arrays.equals(
-          array[i].charArray(),
-          lookForc)) // could use == if assume canonical. it's okay if either/both b[] are null
+      if (lookFor.equals(
+          array[i])) // could use == if assume canonical. it's okay if either/both b[] are null
       return i;
     return -1;
   }
@@ -1415,7 +1390,7 @@ public class StringArray extends PrimitiveArray {
   @Override
   public void trimToSize() {
     if (size == array.length) return;
-    final StringHolder[] newArray = new StringHolder[size];
+    final String[] newArray = new String[size];
     System.arraycopy(array, 0, newArray, 0, size);
     array = newArray;
   }
@@ -1440,11 +1415,10 @@ public class StringArray extends PrimitiveArray {
    */
   @Override
   public String testEquals(final Object o) {
-    if (!(o instanceof StringArray))
+    if (!(o instanceof StringArray other))
       return "The two objects aren't equal: this object is a StringArray; the other is a "
           + (o == null ? "null" : o.getClass().getName())
           + ".";
-    final StringArray other = (StringArray) o;
     if (other.size() != size)
       return "The two StringArrays aren't equal: one has "
           + size
@@ -1519,8 +1493,8 @@ public class StringArray extends PrimitiveArray {
   public void sort() {
     // see switchover point and speed comparison in
     //  https://www.baeldung.com/java-arrays-sort-vs-parallelsort
-    if (size < 8192) Arrays.sort(array, 0, size, stringHolderComparator);
-    else Arrays.parallelSort(array, 0, size, stringHolderComparator);
+    if (size < 8192) Arrays.sort(array, 0, size);
+    else Arrays.parallelSort(array, 0, size);
   }
 
   /**
@@ -1533,8 +1507,8 @@ public class StringArray extends PrimitiveArray {
   public void sortIgnoreCase() {
     // see switchover point and speed comparison in
     //  https://www.baeldung.com/java-arrays-sort-vs-parallelsort
-    if (size < 8192) Arrays.sort(array, 0, size, stringHolderComparatorIgnoreCase);
-    else Arrays.parallelSort(array, 0, size, stringHolderComparatorIgnoreCase);
+    if (size < 8192) Arrays.sort(array, 0, size, stringComparatorIgnoreCase);
+    else Arrays.parallelSort(array, 0, size, stringComparatorIgnoreCase);
   }
 
   /**
@@ -1552,12 +1526,7 @@ public class StringArray extends PrimitiveArray {
    */
   @Override
   public int compare(final int index1, final PrimitiveArray otherPA, final int index2) {
-    StringHolder otherSH =
-        otherPA.elementType() == PAType.STRING
-            ? ((StringArray) otherPA).getStringHolder(index2)
-            : new StringHolder(otherPA.getString(index2));
-
-    return stringHolderComparator.compare(getStringHolder(index1), otherSH);
+    return getString(index1).compareTo(otherPA.getString(index2));
   }
 
   /**
@@ -1571,12 +1540,7 @@ public class StringArray extends PrimitiveArray {
    */
   @Override
   public int compareIgnoreCase(final int index1, final PrimitiveArray otherPA, final int index2) {
-    StringHolder sh2 =
-        otherPA.elementType() == PAType.STRING
-            ? ((StringArray) otherPA).getStringHolder(index2)
-            : new StringHolder(otherPA.getString(index2));
-
-    return array[index1].compareToIgnoreCase(sh2);
+    return stringComparatorIgnoreCase.compare(array[index1], otherPA.getString(index2));
   }
 
   /**
@@ -1603,7 +1567,7 @@ public class StringArray extends PrimitiveArray {
     final int n = rank.length;
     // new length could be n, but I'll keep it the same array.length as before
     Math2.ensureMemoryAvailable(16L * array.length, "StringArray");
-    StringHolder[] newArray = new StringHolder[array.length];
+    String[] newArray = new String[array.length];
     for (int i = 0; i < n; i++) newArray[i] = array[rank[i]];
     array = newArray;
   }
@@ -1763,7 +1727,7 @@ public class StringArray extends PrimitiveArray {
       int nChar = dis.readInt();
       if (buffer.length < nChar) buffer = new byte[nChar + 10];
       dis.readFully(buffer, 0, nChar);
-      add(new String(buffer, 0, nChar));
+      add(new String(buffer, 0, nChar, StandardCharsets.UTF_8));
 
       // pad to 4 bytes boundary at end
       while (nChar++ % 4 != 0) dis.readByte();
@@ -1813,7 +1777,7 @@ public class StringArray extends PrimitiveArray {
     raf.readFully(bar);
     int po = 0;
     while (po < nBytesPer && bar[po] != 0) po++;
-    return new String(bar, 0, po);
+    return new String(bar, 0, po, StandardCharsets.UTF_8);
   }
 
   /**
@@ -1833,7 +1797,7 @@ public class StringArray extends PrimitiveArray {
       // } else if (pa instanceof CharArray ca) { //for Argo
       //    for (int i = 0; i < otherSize; i++) {
       //        char ch = ca.get(i);
-      //        array[size + i] = String2.canonicalStringHolder(ch == Character.MAX_VALUE? "" : ch +
+      //        array[size + i] = String2.canonical(ch == Character.MAX_VALUE? "" : ch +
       // "");
       //    }
     } else {
@@ -1867,8 +1831,8 @@ public class StringArray extends PrimitiveArray {
   public int maxStringLength() {
     int max = 0;
     for (int i = 0; i < size; i++) {
-      StringHolder sh = getStringHolder(i);
-      int length = (sh == null || sh.charArray() == null) ? 0 : sh.charArray().length;
+      String sh = getString(i);
+      int length = sh == null ? 0 : sh.length();
       max = Math.max(max, length);
     }
     return max;
@@ -1892,8 +1856,8 @@ public class StringArray extends PrimitiveArray {
     }
 
     // make a hashMap with all the unique values (associated values are initially all dummy)
-    final Integer dummy = Integer.valueOf(-1);
-    final HashMap hashMap = new HashMap(Math2.roundToInt(1.4 * size));
+    final Integer dummy = -1;
+    final HashMap<String, Integer> hashMap = new HashMap<>(Math2.roundToInt(1.4 * size));
     String lastValue = get(0); // since lastValue often equals currentValue, cache it
     hashMap.put(lastValue, dummy); // special for String
     boolean alreadySorted = true;
@@ -1910,7 +1874,7 @@ public class StringArray extends PrimitiveArray {
     }
 
     // quickly deal with: all unique and already sorted
-    final Set keySet = hashMap.keySet();
+    final Set<String> keySet = hashMap.keySet();
     final int nUnique = keySet.size();
     if (nUnique == size && alreadySorted) {
       indices.ensureCapacity(size);
@@ -1920,8 +1884,8 @@ public class StringArray extends PrimitiveArray {
     }
 
     // store all the elements in an array
-    final String unique[] = new String[nUnique];
-    final Iterator iterator = keySet.iterator();
+    final String[] unique = new String[nUnique];
+    final Iterator<String> iterator = keySet.iterator();
     int count = 0;
     while (iterator.hasNext()) unique[count++] = (String) iterator.next();
     if (nUnique != count)
@@ -1932,25 +1896,25 @@ public class StringArray extends PrimitiveArray {
     Arrays.sort(unique); // a variant could use String2.STRING_COMPARATOR_IGNORE_CASE);
 
     // special for StringArray: "" (missing value) sorts highest
-    if (((String) unique[0]).length() == 0) {
+    if (unique[0].length() == 0) {
       System.arraycopy(unique, 1, unique, 0, nUnique - 1);
       unique[nUnique - 1] = "";
     }
 
     // put the unique values back in the hashMap with the ranks as the associated values
-    for (int i = 0; i < count; i++) hashMap.put(unique[i], Integer.valueOf(i));
+    for (int i = 0; i < count; i++) hashMap.put(unique[i], i);
 
     // convert original values to ranks
-    final int ranks[] = new int[size];
+    final int[] ranks = new int[size];
     lastValue = get(0);
-    ranks[0] = ((Integer) hashMap.get(lastValue)).intValue();
+    ranks[0] = (Integer) hashMap.get(lastValue);
     int lastRank = ranks[0];
     for (int i = 1; i < size; i++) {
       if (get(i).equals(lastValue)) {
         ranks[i] = lastRank;
       } else {
         lastValue = get(i);
-        ranks[i] = ((Integer) hashMap.get(lastValue)).intValue();
+        ranks[i] = (Integer) hashMap.get(lastValue);
         lastRank = ranks[i];
       }
     }
@@ -1971,12 +1935,10 @@ public class StringArray extends PrimitiveArray {
   @Override
   public int switchFromTo(final String from, final String to) {
     if (from.equals(to)) return 0;
-    final char[] fromc = from.toCharArray();
-    final StringHolder tosh = String2.canonicalStringHolder(new StringHolder(to));
+    final String tosh = String2.canonical(to);
     int count = 0;
     for (int i = 0; i < size; i++) {
-      if (Arrays.equals(
-          array[i].charArray(), fromc)) { // could be == if assume all elements are canonical
+      if ((from == null && array[i] == null) || (from != null && from.equals(array[i]))) {
         array[i] = tosh;
         count++;
       }
@@ -1995,7 +1957,7 @@ public class StringArray extends PrimitiveArray {
    *     phrase"). The resulting parts are all trim'd.
    */
   public static StringArray wordsAndQuotedPhrases(final String searchFor) {
-    ArrayList<String> sa = new ArrayList(16);
+    ArrayList<String> sa = new ArrayList<>(16);
     wordsAndQuotedPhrases(searchFor, sa);
     return new StringArray(sa.iterator());
   }
@@ -2012,8 +1974,7 @@ public class StringArray extends PrimitiveArray {
    *     any other whitespace). Interior double quotes in double-quoted phrases must be doubled
    *     (e.g., "a quote "" within a phrase"). The resulting parts are all trim'd.
    */
-  public static ArrayList<String> wordsAndQuotedPhrases(
-      final String searchFor, final ArrayList<String> sa) {
+  public static List<String> wordsAndQuotedPhrases(final String searchFor, final List<String> sa) {
     sa.clear();
     if (searchFor == null) return sa;
     int po = 0;
@@ -2065,11 +2026,15 @@ public class StringArray extends PrimitiveArray {
    *     trim'd.
    */
   public static StringArray fromCSV(final String searchFor) {
-    return new StringArray(arrayFromCSV(searchFor, ","));
+    return new StringArray(arrayFromCSV(searchFor, ','));
+  }
+
+  public static StringArray fromCSV(final String searchFor, final char separatorChars) {
+    return new StringArray(arrayFromCSV(searchFor, separatorChars));
   }
 
   public static StringArray fromCSV(final String searchFor, final String separatorChars) {
-    return new StringArray(arrayFromCSV(searchFor, separatorChars));
+    return new StringArray(arrayFromCSV(searchFor, separatorChars, true, true));
   }
 
   /**
@@ -2081,9 +2046,8 @@ public class StringArray extends PrimitiveArray {
    */
   public static StringArray fromCSVNoBlanks(final String searchFor) {
     final String[] sar = arrayFromCSV(searchFor);
-    final int tSize = sar.length;
     final StringArray sa = new StringArray();
-    for (int i = 0; i < tSize; i++) if (sar[i].length() > 0) sa.add(sar[i]);
+    for (String s : sar) if (s.length() > 0) sa.add(s);
     return sa;
   }
 
@@ -2107,7 +2071,7 @@ public class StringArray extends PrimitiveArray {
    *     An element may be nothing.
    */
   public static String[] arrayFromCSV(final String searchFor) {
-    return arrayFromCSV(searchFor, ",", true, true); // trim, keepNothing
+    return arrayFromCSV(searchFor, ',', true, true); // trim, keepNothing
   }
 
   /**
@@ -2119,12 +2083,20 @@ public class StringArray extends PrimitiveArray {
   }
 
   /**
+   * This variant of arrayFromCSV lets you specify the separator chars (e.g., "," or ",;" and which
+   * trims each result string.
+   */
+  public static String[] arrayFromCSV(final String searchFor, final char separatorChars) {
+    return arrayFromCSV(searchFor, separatorChars, true, true); // trim, keepNothing
+  }
+
+  /**
    * This variant of arrayFromCSV lets you specify the separator chars (e.g., "," or ",;").
    *
    * @param trim If true, each results string is trimmed.
    */
   public static String[] arrayFromCSV(
-      final String searchFor, final String separatorChars, final boolean trim) {
+      final String searchFor, final char separatorChars, final boolean trim) {
     return arrayFromCSV(searchFor, separatorChars, trim, true); // keepNothing?
   }
 
@@ -2147,8 +2119,32 @@ public class StringArray extends PrimitiveArray {
 
     if (searchFor == null || searchFor.length() == 0) return new String[0];
 
-    ArrayList<String> al = new ArrayList(16);
-    arrayListFromCSV(searchFor, separatorChars, trim, keepNothing, al);
+    ArrayList<String> al = new ArrayList<>(16);
+    arrayListFromCSV(new StringBuilder(), searchFor, separatorChars, trim, keepNothing, al);
+    return al.toArray(new String[0]);
+  }
+
+  /**
+   * This variant of arrayFromCSV lets you specify the separator chars (e.g., "," or ",;") and
+   * whether to trim the strings, and whether to keep "" elements.
+   *
+   * <p>The double-quoted phrases can have internal double quotes encoded as "" or \". <br>
+   * null becomes sa.length() == 0. <br>
+   * "" becomes sa.length() == 0. <br>
+   * " " becomes sa.length() == 1.
+   *
+   * @param trim If true, each results string is trimmed.
+   */
+  public static String[] arrayFromCSV(
+      final String searchFor,
+      final char separatorChars,
+      final boolean trim,
+      final boolean keepNothing) {
+
+    if (searchFor == null || searchFor.length() == 0) return new String[0];
+
+    ArrayList<String> al = new ArrayList<>(16);
+    arrayListFromCSV(new StringBuilder(), searchFor, separatorChars, trim, keepNothing, al);
     return al.toArray(new String[0]);
   }
 
@@ -2165,18 +2161,18 @@ public class StringArray extends PrimitiveArray {
    * @param al the ArrayList into which the results are put. It is initially clear()'d.
    * @return al for convenience
    */
-  public static ArrayList<String> arrayListFromCSV(
+  public static List<String> arrayListFromCSV(
+      final StringBuilder word,
       final String searchFor,
       final String separatorChars,
       final boolean trim,
       final boolean keepNothing,
-      final ArrayList<String> al) {
-
+      final List<String> al) {
+    word.setLength(0);
     al.clear();
     if (searchFor == null || searchFor.length() == 0) return al;
     // String2.log(">> arrayFrom s=" + String2.annotatedString(searchFor));
     int po = 0; // next char to be looked at
-    final StringBuilder word = new StringBuilder();
     int n = searchFor.length();
     boolean isQuoted = false; // is this item quoted?
     while (po <= n) { // ==n closes things out
@@ -2197,41 +2193,69 @@ public class StringArray extends PrimitiveArray {
             // String2.log(">> quoteloop ch=" + ch);
             // "" internal quote
             if (ch == '"' && po < n && searchFor.charAt(po) == '"') {
-              word.append(searchFor.substring(start, po - 1));
+              word.append(searchFor, start, po - 1);
               start = po++; // the 2nd char " will be the first appended later
 
               // backslashed character
             } else if (ch == '\\' && po < n) {
-              word.append(searchFor.substring(start, po - 1));
-              ch = searchFor.charAt(po++);
-              // don't support \\b, it's trouble
-              if (ch == 'f') word.append('\f');
-              else if (ch == 't') word.append('\t');
-              else if (ch == 'n') word.append('\n');
-              else if (ch == 'r') word.append('\r');
-              else if (ch == '\'') word.append('\'');
-              else if (ch == '\"') word.append('\"');
-              else if (ch == '\\') word.append('\\');
-              else if (ch == 'u'
-                  && po <= n - 4
-                  && // \\uxxxx
-                  String2.isHexString(searchFor.substring(po, po + 4))) {
-                word.append((char) Integer.parseInt(searchFor.substring(po, po + 4), 16));
-                po += 4;
+              word.append(searchFor, start, po - 1); // Append chunk before the '\'
+              ch = searchFor.charAt(po++); // Get the character *after* the '\'
+
+              switch (ch) {
+                // don't support \\b, it's trouble
+                case 'f':
+                  word.append('\f');
+                  break;
+                case 't':
+                  word.append('\t');
+                  break;
+                case 'n':
+                  word.append('\n');
+                  break;
+                case 'r':
+                  word.append('\r');
+                  break;
+                case '\'':
+                  word.append('\'');
+                  break;
+                case '\"':
+                  word.append('\"');
+                  break;
+                case '\\':
+                  word.append('\\');
+                  break;
+                case 'u':
+                  if (po <= n - 4) {
+                    try {
+                      word.append((char) Integer.parseInt(searchFor, po, po + 4, 16));
+                      po += 4;
+                    } catch (NumberFormatException nfe) {
+                      // Invalid \\u sequence, append literally per original logic
+                      word.append("\\u");
+                      break;
+                    }
+                  } else {
+                    // Invalid \\u sequence, append literally per original logic
+                    word.append("\\u");
+                  }
+                  break;
+                default:
+                  // Preserve original logic for unknown escapes like \z
+                  word.append("\\" + ch);
+                  break;
               }
-              // else if (ch == '') word.append('');
-              else word.append("\\" + ch); // or just ch?
-              start = po; // next char will be the first appended later
-              if (po == n) break;
+
+              start = po; // Reset start for the next chunk
+              if (po == n) break; // End of string after an escape
 
               // the end of the quoted string?
             } else if (ch == '"') {
-              word.append(searchFor.substring(start, po - 1));
+              word.append(searchFor, start, po - 1);
               break;
 
               // the end of searchFor?
             } else if (po == n) {
-              word.append(searchFor.substring(start, po));
+              word.append(searchFor, start, po);
               break;
 
               // a letter in the quoted string
@@ -2243,10 +2267,154 @@ public class StringArray extends PrimitiveArray {
 
         // end of word?
       } else if (po == n + 1 || separatorChars.indexOf(ch) >= 0) { // e.g., comma or semicolon
-        String s = word.toString();
-        if (trim && !isQuoted)
-          s = s.trim(); // trim gets rid of all whitespace, including \n and \\u0000
-        if (s.length() > 0 || keepNothing || isQuoted) al.add(s);
+        if (trim && !isQuoted) {
+          String s = String2.trimAndToString(word);
+          if (s.length() > 0 || keepNothing || isQuoted) {
+            al.add(s);
+          }
+        } else if (word.length() > 0 || keepNothing || isQuoted) {
+          al.add(word.toString());
+        }
+        word.setLength(0);
+        isQuoted = false;
+        if (po == n + 1) break;
+
+        // a character
+      } else if (!isQuoted) {
+        word.append(ch);
+      }
+    }
+    return al;
+  }
+
+  /**
+   * This variant of arrayFromCSV lets you specify the separator chars (e.g., "," or ",;") and
+   * whether to trim the strings, and whether to keep "" elements.
+   *
+   * <p>The double-quoted phrases can have internal double quotes encoded as "" or \". <br>
+   * null becomes sa.length() == 0. <br>
+   * "" becomes sa.length() == 0. <br>
+   * " " becomes sa.length() == 1.
+   *
+   * @param trim If true, each results string is trimmed.
+   * @param al the ArrayList into which the results are put. It is initially clear()'d.
+   * @return al for convenience
+   */
+  public static List<String> arrayListFromCSV(
+      final StringBuilder word,
+      final String searchFor,
+      final char separatorChars,
+      final boolean trim,
+      final boolean keepNothing,
+      final List<String> al) {
+    word.setLength(0);
+    al.clear();
+    if (searchFor == null || searchFor.length() == 0) return al;
+    // String2.log(">> arrayFrom s=" + String2.annotatedString(searchFor));
+    int po = 0; // next char to be looked at
+    int n = searchFor.length();
+    boolean isQuoted = false; // is this item quoted?
+    while (po <= n) { // ==n closes things out
+      // String2.log(">> arrayFrom po=" + po + " al.size=" + al.size() + " word=" + word);
+      char ch =
+          po == n ? '\uffff' : searchFor.charAt(po); // n char doesn't matter as long as it isn't "
+      po++;
+
+      if (ch == '"') {
+        // it is a quoted string
+        isQuoted = true;
+        word.setLength(0); // throw out any previous char (hopefully just whitespace)
+
+        int start = po;
+        if (po < n) {
+          while (true) {
+            ch = searchFor.charAt(po++);
+            // String2.log(">> quoteloop ch=" + ch);
+            // "" internal quote
+            if (ch == '"' && po < n && searchFor.charAt(po) == '"') {
+              word.append(searchFor, start, po - 1);
+              start = po++; // the 2nd char " will be the first appended later
+
+              // backslashed character
+            } else if (ch == '\\' && po < n) {
+              word.append(searchFor, start, po - 1); // Append chunk before the '\'
+              ch = searchFor.charAt(po++); // Get the character *after* the '\'
+
+              switch (ch) {
+                // don't support \\b, it's trouble
+                case 'f':
+                  word.append('\f');
+                  break;
+                case 't':
+                  word.append('\t');
+                  break;
+                case 'n':
+                  word.append('\n');
+                  break;
+                case 'r':
+                  word.append('\r');
+                  break;
+                case '\'':
+                  word.append('\'');
+                  break;
+                case '\"':
+                  word.append('\"');
+                  break;
+                case '\\':
+                  word.append('\\');
+                  break;
+                case 'u':
+                  if (po <= n - 4) {
+                    try {
+                      word.append((char) Integer.parseInt(searchFor, po, po + 4, 16));
+                      po += 4;
+                    } catch (NumberFormatException nfe) {
+                      // Invalid \\u sequence, append literally per original logic
+                      word.append("\\u");
+                      break;
+                    }
+                  } else {
+                    // Invalid \\u sequence, append literally per original logic
+                    word.append("\\u");
+                  }
+                  break;
+                default:
+                  // Preserve original logic for unknown escapes like \z
+                  word.append("\\" + ch);
+                  break;
+              }
+
+              start = po; // Reset start for the next chunk
+              if (po == n) break; // End of string after an escape
+
+              // the end of the quoted string?
+            } else if (ch == '"') {
+              word.append(searchFor, start, po - 1);
+              break;
+
+              // the end of searchFor?
+            } else if (po == n) {
+              word.append(searchFor, start, po);
+              break;
+
+              // a letter in the quoted string
+              // } else {
+              //    word.append(ch);
+            }
+          }
+        }
+
+        // end of word?
+        // separatorChars.indexOf(ch) >= 0
+      } else if (po == n + 1 || ch == separatorChars) { // e.g., comma or semicolon
+        if (trim && !isQuoted) {
+          String s = String2.trimAndToString(word);
+          if (s.length() > 0 || keepNothing || isQuoted) {
+            al.add(s);
+          }
+        } else if (word.length() > 0 || keepNothing || isQuoted) {
+          al.add(word.toString());
+        }
         word.setLength(0);
         isQuoted = false;
         if (po == n + 1) break;
@@ -2360,17 +2528,13 @@ public class StringArray extends PrimitiveArray {
           ch = csv.charAt(po++);
           if (ch == '\\' && po < n) {
             po++;
-            continue;
           } else if (ch == '"') {
             // matching close quote
             break;
           }
         }
-
       } else if (ch == '\\' && po < n) {
         po++;
-        continue;
-
       } else if (ch == ',') {
         // end of item
         sa.addNotCanonical(csv.substring(start, po - 1).trim()); // avoid canonical
@@ -2425,7 +2589,6 @@ public class StringArray extends PrimitiveArray {
           ch = csv.charAt(po++);
           if (ch == '\\') { // if there is no next char, that will be caught
             po++; // eat the next char
-            continue;
           } else if (ch == '"') {
             // matching close quote
             break;
@@ -2435,7 +2598,7 @@ public class StringArray extends PrimitiveArray {
       } else if (ch == ',' || ch == ']') {
         // end of item
         // it must be something
-        String s = csv.substring(start, po - 1).trim();
+        String s = String2.trimSubString(csv, start, po - 1);
         if (s.length() == 0)
           throw new SimpleException("A value in a JSON array must not be nothing.");
 
@@ -2539,8 +2702,10 @@ public class StringArray extends PrimitiveArray {
   @Override
   public int firstTie() {
     for (int i = 1; i < size; i++) {
-      if (Arrays.equals(
-          array[i - 1].charArray(), array[i].charArray())) { // either or both can be null
+      if (array[i - 1] == null && array[i] == null) { // either or both can be null
+        return i - 1;
+      } else if (array[i - 1] != null
+          && array[i - 1].equals(array[i])) { // either or both can be null
         return i - 1;
       }
     }
@@ -2625,52 +2790,9 @@ public class StringArray extends PrimitiveArray {
     return new int[] {n, tmini, tmaxi};
   }
 
-  /**
-   * This compares two text files, line by line, and throws Exception indicating line where
-   * different. nullString == nullString is ok.
-   *
-   * @param fileName1 a complete file name
-   * @param fileName2 a complete file name
-   * @param charset e.g., File2.ISO_8859_1 or File2.UTF_8.
-   * @throws Exception if files are different
-   */
-  public static void diff(final String fileName1, final String fileName2, final String charset)
-      throws Exception {
-    StringArray sa1 = fromFile(fileName1, charset);
-    StringArray sa2 = fromFile(fileName2, charset);
-    sa1.diff(sa2);
-  }
-
-  /**
-   * This repeatedly compares two text files, line by line, and throws Exception indicating line
-   * where different. nullString == nullString is ok.
-   *
-   * @param fileName1 a complete file name
-   * @param fileName2 a complete file name
-   * @param charset e.g., File2.ISO_8859_1 or File2.UTF_8.
-   * @throws Exception if files are different
-   */
-  public static void repeatedDiff(
-      final String fileName1, final String fileName2, final String charset) throws Exception {
-    while (true) {
-      try {
-        String2.log("\nComparing " + fileName1 + "\n      and " + fileName2);
-        final StringArray sa1 = fromFile(fileName1, charset);
-        final StringArray sa2 = fromFile(fileName2, charset);
-        sa1.diff(sa2);
-        String2.log("!!! The files are the same!!!");
-        break;
-      } catch (Exception e) {
-        String2.getStringFromSystemIn(
-            MustBe.throwableToString(e)
-                + "\nPress ^C to stop or Enter to compare the files again...");
-      }
-    }
-  }
-
   /** This returns the values in this StringArray in a HashSet. */
-  public HashSet<String> toHashSet() {
-    final HashSet<String> hs = new HashSet(Math.max(8, size * 4 / 3));
+  public Set<String> toHashSet() {
+    final HashSet<String> hs = new HashSet<>(Math.max(8, size * 4 / 3));
     for (int i = 0; i < size; i++) hs.add(get(i));
     return hs;
   }
@@ -2679,7 +2801,7 @@ public class StringArray extends PrimitiveArray {
    * This adds the values in hs to this StringArray and returns this StringArray for convenience.
    * The order of the elements in this StringArray is not specified.
    */
-  public StringArray addSet(final Set hs) {
+  public StringArray addSet(final Set<?> hs) {
     ensureCapacity(size + (long) hs.size());
     for (Object o : hs) add(o.toString());
     return this;
@@ -2744,9 +2866,8 @@ public class StringArray extends PrimitiveArray {
   public int convertIsSomething2() {
     int count = 0;
     for (int i = 0; i < size; i++) {
-      final char[] car = array[i].charArray();
-      if (car == null || (car.length > 0 && !String2.isSomething2(get(i)))) {
-        array[i] = String2.STRING_HOLDER_ZERO;
+      if (array[i] == null || (array[i].length() > 0 && !String2.isSomething2(get(i)))) {
+        array[i] = "";
         count++;
       }
     }

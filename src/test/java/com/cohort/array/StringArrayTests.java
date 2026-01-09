@@ -3,7 +3,7 @@ package com.cohort.array;
 import com.cohort.util.String2;
 import com.cohort.util.Test;
 import java.util.BitSet;
-import java.util.HashSet;
+import java.util.Set;
 
 class StringArrayTests {
 
@@ -584,12 +584,6 @@ class StringArrayTests {
     s = anArray.diffString(ia);
     Test.ensureEqual(s, "  old [2]=23,\n  new [2]=22.", "s=" + s);
 
-    // utf8
-    String os = " s\\\n\tÃ\u20ac ";
-    StringArray sa = new StringArray(new String[] {os});
-    sa.toUTF8().fromUTF8();
-    Test.ensureEqual(sa.get(0), os, "");
-
     // hashcode
     anArray = new StringArray();
     for (int i = 5; i < 1000; i++) anArray.add("" + i);
@@ -642,12 +636,12 @@ class StringArrayTests {
 
     // arrayFromCSV, test with unquoted internal strings
     // outside of a quoted string \\u20ac is json-encoded
-    sar = StringArray.arrayFromCSV(" ab , \n\t\\\u00c3\u20ac , \n\u20ac , ", ",", true); // trim?
+    sar = StringArray.arrayFromCSV(" ab , \n\t\\\u00c3\u20ac , \n\u20ac , ", ',', true); // trim?
     Test.ensureEqual(
         String2.annotatedString(String2.toCSVString(sar)),
         "ab,\"\\\\\\u00c3\\u20ac\",\"\\u20ac\",[end]",
         ""); // spaces, \n, \\t are trimmed
-    sar = StringArray.arrayFromCSV(" ab , \n\t\\\u00c3\u20ac , \n\u20ac , ", ",", false); // trim?
+    sar = StringArray.arrayFromCSV(" ab , \n\t\\\u00c3\u20ac , \n\u20ac , ", ',', false); // trim?
     Test.ensureEqual(
         String2.toCSVString(sar),
         "\" ab \",\" \\n\\t\\\\\\u00c3\\u20ac \",\" \\n\\u20ac \",\" \"",
@@ -657,12 +651,12 @@ class StringArrayTests {
     // inside of a quoted string \\u20ac is Euro
     sar =
         StringArray.arrayFromCSV(
-            " ab , \" \n\t\\\u00c3\u20ac \", \" \n\u20ac \" , ", ",", true); // trim?
+            " ab , \" \n\t\\\u00c3\u20ac \", \" \n\u20ac \" , ", ',', true); // trim?
     Test.ensureEqual(
         String2.toCSVString(sar), "ab,\" \\n\\t\\\\\\u00c3\\u20ac \",\" \\n\\u20ac \",", "");
     sar =
         StringArray.arrayFromCSV(
-            " ab , \" \n\t\\\u00c3\u20ac \", \" \n\u20ac \", \" \"", ",", false); // trim?
+            " ab , \" \n\t\\\u00c3\u20ac \", \" \n\u20ac \", \" \"", ',', false); // trim?
     Test.ensureEqual(
         String2.toCSVString(sar),
         "\" ab \",\" \\n\\t\\\\\\u00c3\\u20ac \",\" \\n\\u20ac \",\" \"",
@@ -718,7 +712,7 @@ class StringArrayTests {
 
     // toHashSet addHashSet
     anArray = StringArray.fromCSV("a, e, i, o, uu");
-    HashSet<String> hs = anArray.toHashSet();
+    Set<String> hs = anArray.toHashSet();
     anArray2 = new StringArray().addSet(hs);
     anArray2.sort();
     Test.ensureEqual(anArray.toArray(), anArray2.toArray(), "");

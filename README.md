@@ -2,7 +2,7 @@
 
 **Welcome to the ERDDAP&trade; GitHub repository** 
 
-ERDDAP&trade; is a scientific data server that gives users a simple, consistent way to download subsets of gridded and tabular scientific datasets in common file formats and make graphs and maps.  ERDDAP&trade; is a Free and Open Source (Apache and Apache-like) Java Servlet developed by the NOAA NMFS SWFSC Environmental Research Division (ERD).
+ERDDAP&trade; is a scientific data server that gives users a simple, consistent way to download subsets of gridded and tabular scientific datasets in common file formats and make graphs and maps.  ERDDAP&trade; is a Free and Open Source Java Servlet developed by the NOAA NMFS SWFSC Environmental Research Division (ERD).
 
 A live ERDDAP&trade; installation can be seen at: https://coastwatch.pfeg.noaa.gov/erddap/index.html.
 
@@ -18,7 +18,7 @@ ERDDAP&trade; is a Java Servlet-based application and can be run in any compatib
 Local development and testing of ERDDAP&trade; code can be done without a production-scale installation.  Two approaches are recommended:
 
 * **Jetty Servlet Container** - see: [ERDDAP&trade; Development with Maven and Jetty](./development/jetty/).
-* **Docker/Tomcat** (building and running an ERDDAP&trade; development Docker image) - see: [ERDDAP&trade; Development with Docker/Tomcat](./development/docker/)
+* **Docker/Tomcat** (building and running an ERDDAP&trade; development Docker image) - see: [ERDDAP&trade; Development with Docker/Tomcat](./DOCKER.md)
 
 For operational ERDDAP&trade; deployment, [Apache Tomcat](https://tomcat.apache.org/) is recommended.  See [Deploying ERDDAP&trade; Operationally](#deploying-erddap-operationally) for instructions.
 
@@ -28,6 +28,18 @@ For operational ERDDAP&trade; deployment, [Apache Tomcat](https://tomcat.apache.
 Simply run `mvn test` in a terminal to run the JUnit tests.
 
 Note that by default tests that do an image comparison are enabled. To disable those tests add `ImageComparison` to the `excludedGroups` section of the surefire `configuration`. It is recommended you run the image tests before making changes to ERDDAP&trade; so you can generate a baseline set of images that will be later used for comparison.
+
+### Running integration tests
+
+These are slower tests, including those that interact with a locally running server. Run them with `mvn verify`.
+
+If you have issues with tests, it could be good to try a `mvn clean` before running the tests.
+
+### External server tests
+
+While many of the tests interact with external servers, for example to load data. There are some tests that are almost entirely testing an external server and not ERDDAP&trade;. These external tests are run using `mvn verify -P external`. In the code they are tagged with `TagExternal`. This is different from `TagDisabledExternalERDDAP` and `TagDisabledExternalOther`, which are used to label tests where the external source is either no longer available or extremely flaky.
+
+The external tests should be run periodically (maybe around release time), but are unlikely to be relevant to day to day ERDDAP development&trade;.
 
 ### Metrics
 
@@ -62,4 +74,4 @@ Below are relevant links for getting involved with the ERDDAP&trade; community a
 
 ## Deploying ERDDAP&trade; Operationally
 
-Instructions for installing ERDDAP&trade; in Apache Tomcat are available at: https://erddap.github.io/setup.html.
+Instructions for installing ERDDAP&trade; in Apache Tomcat are available at: https://erddap.github.io/docs/server-admin/deploy-install.

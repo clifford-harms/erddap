@@ -1,6 +1,5 @@
 package gov.noaa.pfel.erddap.dataset;
 
-import com.cohort.util.Calendar2;
 import com.cohort.util.File2;
 import com.cohort.util.Image2Tests;
 import com.cohort.util.Math2;
@@ -10,9 +9,9 @@ import gov.noaa.pfel.coastwatch.pointdata.Table;
 import gov.noaa.pfel.coastwatch.util.SSR;
 import gov.noaa.pfel.erddap.util.EDStatic;
 import org.junit.jupiter.api.BeforeAll;
+import tags.TagDisabledLocalERDDAP;
+import tags.TagDisabledMissingDataset;
 import tags.TagImageComparison;
-import tags.TagLocalERDDAP;
-import tags.TagMissingDataset;
 import testDataset.EDDTestDataset;
 import testDataset.Initialization;
 
@@ -28,15 +27,15 @@ class EDDGridLonPM180Tests {
    * @throws Throwable if trouble
    */
   @org.junit.jupiter.api.Test
-  @TagLocalERDDAP
+  @TagDisabledLocalERDDAP
   @TagImageComparison
   void testGT180() throws Throwable {
     // String2.log("\n****************** EDDGridLonPM180.testGT180()
     // *****************\n");
     // testVerboseOn();
-    String name, tName, userDapQuery, results, expected, error;
+    String tName, userDapQuery, results, expected;
     int po;
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
     int language = 0;
 
     EDDGrid eddGrid =
@@ -184,7 +183,7 @@ class EDDGridLonPM180Tests {
             Image2Tests.urlToAbsolutePath(Image2Tests.OBS_DIR),
             baseName,
             ".png");
-    // Test.displayInBrowser("file://" + dir + tName);
+    // TestUtil.displayInBrowser("file://" + dir + tName);
     Image2Tests.testImagesIdentical(tName, baseName + ".png", baseName + "_diff.png");
 
     // test of /files/ system for fromErddap in local host dataset
@@ -204,16 +203,16 @@ class EDDGridLonPM180Tests {
    * @throws Throwable if trouble
    */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // source 404
+  @TagDisabledMissingDataset // source 404
   @TagImageComparison
   void test1to359() throws Throwable {
     // String2.log("\n****************** EDDGridLonPM180.test1to359()
     // *****************\n");
     // testVerboseOn();
     int language = 0;
-    String name, tName, userDapQuery, results, expected, error;
+    String tName, userDapQuery, results, expected;
     int po;
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
 
     EDDGrid eddGrid = (EDDGrid) EDDTestDataset.geterdRWdhws1day_LonPM180();
 
@@ -385,7 +384,7 @@ class EDDGridLonPM180Tests {
             Image2Tests.urlToAbsolutePath(Image2Tests.OBS_DIR),
             baseName,
             ".png");
-    // Test.displayInBrowser("file://" + dir + tName);
+    // TestUtil.displayInBrowser("file://" + dir + tName);
     Image2Tests.testImagesIdentical(tName, baseName + ".png", baseName + "_diff.png");
 
     // THIS TEST NEEDS A NEW DATASET because source is now from tds, so no files
@@ -407,16 +406,16 @@ class EDDGridLonPM180Tests {
    * @throws Throwable if trouble
    */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset // Souce 404
+  @TagDisabledMissingDataset // Souce 404
   @TagImageComparison
   void test0to360() throws Throwable {
     // String2.log("\n****************** EDDGridLonPM180.test0to360()
     // *****************\n");
     // testVerboseOn();
     int language = 0;
-    String name, tName, userDapQuery, results, expected, error;
+    String tName, userDapQuery, results, expected;
     int po;
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
 
     EDDGrid eddGrid = (EDDGrid) EDDTestDataset.gettest_erdMHsstnmday_LonPM180();
 
@@ -626,7 +625,7 @@ class EDDGridLonPM180Tests {
             Image2Tests.urlToAbsolutePath(Image2Tests.OBS_DIR),
             baseName,
             ".png");
-    // Test.displayInBrowser("file://" + dir + tName);
+    // TestUtil.displayInBrowser("file://" + dir + tName);
     Image2Tests.testImagesIdentical(tName, baseName + ".png", baseName + "_diff.png");
 
     // !!!??? what's with that gap near lon=0? It's from the source.
@@ -638,9 +637,104 @@ class EDDGridLonPM180Tests {
     // String2.log("\n*** EDDGridLonPM180.test0to360 finished.");
   }
 
+  /**
+   * This tests a dataset that is initially 180to540.
+   *
+   * @throws Throwable if trouble
+   */
+  @org.junit.jupiter.api.Test
+  void test180to540() throws Throwable {
+    // String2.log("\n****************** EDDGridLonPM180.test0to360()
+    // *****************\n");
+    // testVerboseOn();
+    int language = 0;
+    String tName, userDapQuery, results, expected;
+    int po;
+    String dir = EDStatic.config.fullTestCacheDirectory;
+
+    EDDGrid eddGrid = (EDDGrid) EDDTestDataset.getEDD_ecmwfTemp_LonPM180();
+
+    tName =
+        eddGrid.makeNewFileForDapQuery(language, null, null, "", dir, eddGrid.className(), ".dds");
+    results = File2.directReadFrom88591File(dir + tName);
+    expected =
+"""
+Dataset {
+  Float64 time[time = 1];
+  Float32 pressure[pressure = 13];
+  Float32 latitude[latitude = 721];
+  Float32 longitude[longitude = 1440];
+  GRID {
+    ARRAY:
+      Float32 Temperature_isobaric[time = 1][pressure = 13][latitude = 721][longitude = 1440];
+    MAPS:
+      Float64 time[time = 1];
+      Float32 pressure[pressure = 13];
+      Float32 latitude[latitude = 721];
+      Float32 longitude[longitude = 1440];
+  } Temperature_isobaric;
+  GRID {
+    ARRAY:
+      Float32 u_component_of_wind_isobaric[time = 1][pressure = 13][latitude = 721][longitude = 1440];
+    MAPS:
+      Float64 time[time = 1];
+      Float32 pressure[pressure = 13];
+      Float32 latitude[latitude = 721];
+      Float32 longitude[longitude = 1440];
+  } u_component_of_wind_isobaric;
+  GRID {
+    ARRAY:
+      Float32 v_component_of_wind_isobaric[time = 1][pressure = 13][latitude = 721][longitude = 1440];
+    MAPS:
+      Float64 time[time = 1];
+      Float32 pressure[pressure = 13];
+      Float32 latitude[latitude = 721];
+      Float32 longitude[longitude = 1440];
+  } v_component_of_wind_isobaric;
+} ECMWF-FIXED;
+""";
+    Test.ensureEqual(results, expected, "results=\n" + results);
+
+    tName =
+        eddGrid.makeNewFileForDapQuery(language, null, null, "", dir, eddGrid.className(), ".das");
+    results = File2.directReadFrom88591File(dir + tName);
+    String2.log(results);
+    expected =
+"""
+  longitude {
+    String _CoordinateAxisType "Lon";
+    Float32 actual_range -180.0, 179.75;
+    String axis "X";
+    String ioos_category "Location";
+    String long_name "Longitude";
+    String standard_name "longitude";
+    String units "degrees_east";
+  }
+""";
+    po = results.indexOf(expected.substring(0, 30));
+    Test.ensureEqual(
+        results.substring(po, po + expected.length()), expected, "results=\n" + results);
+
+    expected =
+"""
+    Float64 geospatial_lon_max 179.75;
+    Float64 geospatial_lon_min -180.0;
+    Float64 geospatial_lon_resolution 0.25;
+    String geospatial_lon_units "degrees_east";
+""";
+    po = results.indexOf(expected.substring(0, 30));
+    Test.ensureEqual(
+        results.substring(po, po + expected.length()), expected, "results=\n" + results);
+
+    expected = "    Float64 Westernmost_Easting -180.0;";
+    po = results.indexOf(expected.substring(0, 30));
+    Test.ensureEqual(
+        results.substring(po, po + expected.length()), expected, "results=\n" + results);
+  }
+
   /** This tests badFilesFlag. */
   @org.junit.jupiter.api.Test
-  @TagLocalERDDAP
+  @TagDisabledLocalERDDAP
   void testBadFilesFlag() throws Throwable {
     // String2.log("\n*** EDDGridLonPM180.testBadFilesFlag()\n" +
     // "This test requires that test_erdPHsstamday_LonPM180 be loaded in the local
@@ -652,7 +746,7 @@ class EDDGridLonPM180Tests {
     String results, expected;
 
     // set badFileFlag (to delete the badFiles.nc file and reload the dataset)
-    File2.writeToFile88591(EDStatic.fullBadFilesFlagDirectory + datasetID, "doesn't matter");
+    File2.writeToFile88591(EDStatic.config.fullBadFilesFlagDirectory + datasetID, "doesn't matter");
 
     // wait 10 seconds and test that all times are present
     String2.log(
@@ -675,7 +769,7 @@ class EDDGridLonPM180Tests {
         dirIndex, fileName, lastMod, "for EDDGridLonPM180.testBadFilesFlag()");
 
     // set regular flag
-    File2.writeToFile88591(EDStatic.fullResetFlagDirectory + datasetID, "doesn't matter");
+    File2.writeToFile88591(EDStatic.config.fullResetFlagDirectory + datasetID, "doesn't matter");
 
     // wait 10 seconds and test that that time point is gone
     String2.log(
@@ -686,7 +780,7 @@ class EDDGridLonPM180Tests {
     Test.ensureEqual(results, expected, "results=\n" + results);
 
     // set badFileFlag (to delete the badFiles.nc file and reload the dataset)
-    File2.writeToFile88591(EDStatic.fullBadFilesFlagDirectory + datasetID, "doesn't matter");
+    File2.writeToFile88591(EDStatic.config.fullBadFilesFlagDirectory + datasetID, "doesn't matter");
 
     // wait 10 seconds and test that all times are present
     String2.log(
@@ -696,100 +790,14 @@ class EDDGridLonPM180Tests {
     Test.ensureEqual(results, fullExpected, "results=\n" + results);
   }
 
-  /** This tests hardFlag. */
-  @org.junit.jupiter.api.Test
-  @TagLocalERDDAP
-  void testHardFlag() throws Throwable {
-    // String2.log("\n*** EDDGridLonPM180.testHardFlag()\n" +
-    // "This test requires hawaii_d90f_20ee_c4cb and
-    // hawaii_d90f_20ee_c4cb_LonPM180\n" +
-    // "be loaded in the local ERDDAP.");
-
-    // set hardFlag
-    String startTime = Calendar2.getCurrentISODateTimeStringLocalTZ();
-    Math2.sleep(1000);
-    File2.writeToFile88591(
-        EDStatic.fullHardFlagDirectory + "hawaii_d90f_20ee_c4cb_LonPM180", "test");
-    String2.log(
-        "I just set a hardFlag for hawaii_d90f_20ee_c4cb_LonPM180.\n"
-            + "Now I'm waiting 10 seconds.");
-    Math2.sleep(10000);
-    // flush the log file
-    String tIndex =
-        SSR.getUrlResponseStringUnchanged("http://localhost:8080/cwexperimental/status.html");
-    Math2.sleep(2000);
-    // read the log file
-    String tLog = File2.readFromFileUtf8(EDStatic.fullLogsDirectory + "log.txt")[1];
-    String expected = // ***
-        /*
-         * "deleting cached dataset info for datasetID=hawaii_d90f_20ee_c4cb_LonPM180Child\n"
-         * +
-         * "\\*\\*\\* unloading datasetID=hawaii_d90f_20ee_c4cb_LonPM180\n" +
-         * "\\*\\*\\* deleting cached dataset info for datasetID=hawaii_d90f_20ee_c4cb_LonPM180\n"
-         * +
-         * "\n" +
-         * "\\*\\*\\* RunLoadDatasets is starting a new hardFlag LoadDatasets thread at (..........T..............)\n"
-         * +
-         * "\n" +
-         * "\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\n"
-         * +
-         * "LoadDatasets.run EDStatic.developmentMode=true ..........T..............\n"
-         * +
-         * "  datasetsRegex=\\(hawaii_d90f_20ee_c4cb_LonPM180\\) inputStream=null majorLoad=false"
-         * ;
-         */
-
-        "deleting cached dataset info for datasetID=hawaii_d90f_20ee_c4cb_LonPM180Child\n"
-            + "File2.deleteIfOld\\(/erddapBPD/dataset/ld/hawaii_d90f_20ee_c4cb_LonPM180Child/\\) nDir=   . nDeleted=   . nRemain=   .\n"
-            + "\\*\\*\\* unloading datasetID=hawaii_d90f_20ee_c4cb_LonPM180\n"
-            + "nActions=0\n"
-            + "\\*\\*\\* deleting cached dataset info for datasetID=hawaii_d90f_20ee_c4cb_LonPM180\n"
-            + "File2.deleteIfOld\\(/erddapBPD/dataset/80/hawaii_d90f_20ee_c4cb_LonPM180/  \\) nDir=   . nDeleted=   . nRemain=   .\n"
-            + "\n"
-            + "\\*\\*\\* RunLoadDatasets is starting a new hardFlag LoadDatasets thread at (..........T..............)\n"
-            + "\n"
-            + "\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\\*\n"
-            + "LoadDatasets.run EDStatic.developmentMode=true ..........T..............\n"
-            + "  datasetsRegex=\\(hawaii_d90f_20ee_c4cb_LonPM180\\) inputStream=null majorLoad=false";
-
-    int po = Math.max(0, tLog.lastIndexOf(expected.substring(0, 78)));
-    int po2 = tLog.indexOf("majorLoad=false", po) + 15;
-    String tResults = tLog.substring(po, po2);
-    String2.log("\ntResults=<quote>" + tResults + "</quote>\n");
-    Test.testLinesMatch(tResults, expected, "tResults and expected don't match!");
-
-    // so far so good, tResults matches expected
-    int po3 = tResults.indexOf("thread at ");
-    String reloadTime = tResults.substring(po3 + 10, po3 + 35);
-    String2.log(" startTime=" + startTime + "\n" + "reloadTime=" + reloadTime);
-    Test.ensureTrue(startTime.compareTo(reloadTime) < 0, "startTime is after reloadTime?!");
-
-    // test that child was successfully constructed after that
-    int po4 =
-        tLog.indexOf(
-            "*** EDDGridFromErddap hawaii_d90f_20ee_c4cb_LonPM180Child constructor finished. TIME=",
-            po);
-    Test.ensureTrue(po4 > po, "po4=" + po4 + " isn't greater than po=" + po + " !");
-
-    // test that parent was successfully constructed after that
-    int po5 =
-        tLog.indexOf(
-            "*** EDDGridLonPM180 hawaii_d90f_20ee_c4cb_LonPM180 constructor finished. TIME=", po4);
-    Test.ensureTrue(po5 > po4, "po5=" + po5 + " isn't greater than po4=" + po4 + " !");
-  }
-
   /**
    * This tests the /files/ "files" system. This requires local_erdMWchlamday_LonPM180 in the
    * localhost ERDDAP.
    */
   @org.junit.jupiter.api.Test
-  @TagLocalERDDAP
+  @TagDisabledLocalERDDAP
   void testFiles() throws Throwable {
-
-    String2.log("\n*** EDDGridLonPM180.testFiles()\n");
-    String tDir = EDStatic.fullTestCacheDirectory;
-    String dapQuery, tName, start, query, results, expected;
-    int po;
+    String results, expected;
 
     // get /files/datasetID/.csv
     results =
@@ -831,7 +839,7 @@ class EDDGridLonPM180Tests {
       results = e.toString();
     }
     expected =
-        "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: http://localhost:8080/cwexperimental/files/gibberish/\n"
+        "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: http://localhost:8080/cwexperimental/files/gibberish/\n"
             + "(Error {\n"
             + "    code=404;\n"
             + "    message=\"Not Found: Currently unknown datasetID=gibberish\";\n"
@@ -847,7 +855,7 @@ class EDDGridLonPM180Tests {
       results = e.toString();
     }
     expected =
-        "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: http://localhost:8080/cwexperimental/files/local_erdMWchlamday_LonPM180/gibberish/\n"
+        "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: http://localhost:8080/cwexperimental/files/local_erdMWchlamday_LonPM180/gibberish/\n"
             + "(Error {\n"
             + "    code=404;\n"
             + "    message=\"Not Found: Resource not found: directory=gibberish/\";\n"
@@ -863,7 +871,7 @@ class EDDGridLonPM180Tests {
       results = e.toString();
     }
     expected =
-        "java.io.IOException: HTTP status code=404 java.io.FileNotFoundException: http://localhost:8080/cwexperimental/files/local_erdMWchlamday_LonPM180/gibberish.csv\n"
+        "java.io.IOException: HTTP status code=404 java.nio.file.NoSuchFileException: http://localhost:8080/cwexperimental/files/local_erdMWchlamday_LonPM180/gibberish.csv\n"
             + "(Error {\n"
             + "    code=404;\n"
             + "    message=\"Not Found: File not found: gibberish.csv .\";\n"
@@ -886,9 +894,9 @@ class EDDGridLonPM180Tests {
     // *****************\n");
     // testVerboseOn();
     int language = 0;
-    String name, tName, userDapQuery, results, expected, error;
+    String tName, results, expected;
     int po;
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
 
     EDDGrid eddGrid = (EDDGrid) EDDTestDataset.gettestPM180LonValidMinMax();
     tName =

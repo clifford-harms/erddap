@@ -15,10 +15,14 @@ import com.cohort.util.MustBe;
 import com.cohort.util.String2;
 import com.cohort.util.Test;
 import com.cohort.util.Units2;
+import com.google.common.collect.ImmutableList;
 import gov.noaa.pfel.coastwatch.griddata.DataHelper;
 import gov.noaa.pfel.coastwatch.sgt.SgtMap;
+import gov.noaa.pfel.erddap.dataset.metadata.LocalizedAttributes;
+import gov.noaa.pfel.erddap.util.EDMessages;
 import gov.noaa.pfel.erddap.util.EDStatic;
-import java.util.GregorianCalendar;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 
 /**
  * This class holds information about an ErdDap axis or data Variable (EDV).
@@ -69,18 +73,22 @@ public class EDV {
       TIME_NAME = "time",
       TIME_LONGNAME = "Time",
       TIME_STANDARD_NAME = "time",
-      TIME_UNITS = Calendar2.SECONDS_SINCE_1970;
+      TIME_UNITS = Calendar2.SECONDS_SINCE_1970,
+      PRESSURE_NAME = "pressure",
+      PRESSURE_LONGNAME = "Pressure",
+      PRESSURE_STANDARD_NAME = "pressure",
+      PRESSURE_UNITS = "hPa";
 
-  public static String[] LON_UNITS_VARIANTS = {
-    LON_UNITS, "degree_east", "degreeE", "degree_E", "degreesE", "degrees_E"
-  };
-  public static String[] LAT_UNITS_VARIANTS = {
-    LAT_UNITS, "degree_north", "degreeN", "degree_N", "degreesN", "degrees_N"
-  };
-  public static String[] METERS_VARIANTS = {ALT_UNITS, "meter", "meters", "metre", "metres"};
+  public static final ImmutableList<String> LON_UNITS_VARIANTS =
+      ImmutableList.of(LON_UNITS, "degree_east", "degreeE", "degree_E", "degreesE", "degrees_E");
+  public static final ImmutableList<String> LAT_UNITS_VARIANTS =
+      ImmutableList.of(LAT_UNITS, "degree_north", "degreeN", "degree_N", "degreesN", "degrees_N");
+  public static final ImmutableList<String> METERS_VARIANTS =
+      ImmutableList.of(ALT_UNITS, "meter", "meters", "metre", "metres");
+  public static String[] PRESSURE_VARIANTS = {"Pa", "Pascal", "Pascals", "mbar", "millibar", "hPa"};
 
   /** */
-  public static String TIME_UCUM_UNITS = Units2.udunitsToUcum(TIME_UNITS);
+  public static final String TIME_UCUM_UNITS = Units2.udunitsToUcum(TIME_UNITS);
 
   /**
    * The optional string for no units. There doesn't seem to be a udUnits standard. But LAS uses
@@ -114,53 +122,55 @@ public class EDV {
    *   <li>"Time" is used for the time variable.
    * </ul>
    */
-  public static final String[] IOOS_CATEGORIES = {
-    // !!! MAKING CHANGES?  Make the changes to the list in setupDatasetsXml.html, too.
-    // ??? need categories processing paramaters,
-    "Bathymetry",
-    "Biology", // bob added
-    "Bottom Character",
-    "CO2", // bob added pCO2 2011-05-19, 2011-10-11 changed to CO2
-    "Colored Dissolved Organic Matter", // added 2011-05-19
-    "Contaminants",
-    "Currents", // was "Surface Currents"
-    "Dissolved Nutrients",
-    "Dissolved O2",
-    "Ecology", // bob added
-    "Fish Abundance",
-    "Fish Species",
-    "Heat Flux",
-    "Hydrology", // bob added 2011-02-07
-    "Ice Distribution",
-    "Identifier",
-    LOCATION_CATEGORY, // bob added
-    "Meteorology", // bob added; use if not Temperature or Wind
-    "Ocean Color",
-    "Optical Properties", // what is dividing line?  OptProp is for atmosphere, too
-    "Other", // bob added
-    "Pathogens",
-    "Physical Oceanography", // Bob added 2011-10-11
-    "Phytoplankton Species", // ??the species name? better to use Taxonomy??  Add "Phytoplankton
-    // Abundance"?
-    "Pressure", // bob added
-    "Productivity", // bob added
-    "Quality", // bob added 2010-11-10
-    "Salinity",
-    "Sea Level",
-    "Soils", // bob added 2011-10-06
-    "Statistics", // bob added 2010-12-24
-    "Stream Flow", // added 2011-05-19
-    "Surface Waves",
-    "Taxonomy", // bob added
-    "Temperature",
-    TIME_CATEGORY, // bob added
-    "Total Suspended Matter", // added 2011-05-19
-    "Unknown",
-    "Wind", // had Wind. 2011-05-19 has "Wind Speed and Direction", but that seems unnecessarily
-    // limited
-    "Zooplankton Species", // ??the species name? better to use Taxonomy??
-    "Zooplankton Abundance"
-  };
+  public static final ImmutableList<String> IOOS_CATEGORIES =
+      ImmutableList.of(
+          // !!! MAKING CHANGES?  Make the changes to the list in setupDatasetsXml.html, too.
+          // ??? need categories processing paramaters,
+          "Bathymetry",
+          "Biology", // bob added
+          "Bottom Character",
+          "CO2", // bob added pCO2 2011-05-19, 2011-10-11 changed to CO2
+          "Colored Dissolved Organic Matter", // added 2011-05-19
+          "Contaminants",
+          "Currents", // was "Surface Currents"
+          "Dissolved Nutrients",
+          "Dissolved O2",
+          "Ecology", // bob added
+          "Fish Abundance",
+          "Fish Species",
+          "Heat Flux",
+          "Hydrology", // bob added 2011-02-07
+          "Ice Distribution",
+          "Identifier",
+          LOCATION_CATEGORY, // bob added
+          "Meteorology", // bob added; use if not Temperature or Wind
+          "Ocean Color",
+          "Optical Properties", // what is dividing line?  OptProp is for atmosphere, too
+          "Other", // bob added
+          "Pathogens",
+          "Physical Oceanography", // Bob added 2011-10-11
+          "Phytoplankton Species", // ??the species name? better to use Taxonomy??  Add
+          // "Phytoplankton
+          // Abundance"?
+          "Pressure", // bob added
+          "Productivity", // bob added
+          "Quality", // bob added 2010-11-10
+          "Salinity",
+          "Sea Level",
+          "Soils", // bob added 2011-10-06
+          "Statistics", // bob added 2010-12-24
+          "Stream Flow", // added 2011-05-19
+          "Surface Waves",
+          "Taxonomy", // bob added
+          "Temperature",
+          TIME_CATEGORY, // bob added
+          "Total Suspended Matter", // added 2011-05-19
+          "Unknown",
+          "Wind", // had Wind. 2011-05-19 has "Wind Speed and Direction", but that seems
+          // unnecessarily
+          // limited
+          "Zooplankton Species", // ??the species name? better to use Taxonomy??
+          "Zooplankton Abundance");
 
   /**
    * The variable metadata attribute that indicates the name of the observedProperty that is needed
@@ -177,10 +187,10 @@ public class EDV {
    * The valid options for colorBarScale. A given scale's index may change when new scales are
    * added.
    */
-  public static final String VALID_SCALES[] = {"Linear", "Log"};
+  public static final ImmutableList<String> VALID_SCALES = ImmutableList.of("Linear", "Log");
 
   /** This is the same as VALID_SCALES, but with option0="". */
-  public static final String VALID_SCALES0[] = {"", "Linear", "Log"};
+  public static final ImmutableList<String> VALID_SCALES0 = ImmutableList.of("", "Linear", "Log");
 
   /**
    * The time variable attribute that has the precision specification for
@@ -225,10 +235,10 @@ public class EDV {
   protected Attributes sourceAttributes = new Attributes();
 
   /** Attributes which supercede sourceAttributes. Set by the constructor. */
-  protected Attributes addAttributes = new Attributes();
+  protected LocalizedAttributes addAttributes = new LocalizedAttributes();
 
   /** Attributes made from sourceAtt and addAtt, then revised (e.g., remove "null" values) */
-  protected Attributes combinedAttributes;
+  protected LocalizedAttributes combinedAttributes;
 
   /**
    * The constructor sets this to a non-null string if the variable isn't in the data source and so
@@ -323,21 +333,23 @@ public class EDV {
       String tSourceName,
       String tDestinationName,
       Attributes tSourceAttributes,
-      Attributes tAddAttributes,
+      LocalizedAttributes tAddAttributes,
       String tSourceDataType,
       PAOne tSourceMin,
       PAOne tSourceMax)
       throws Throwable {
-
     // String2.log("*EDV " + tDestinationName);
     setSourceName(String2.canonical(tSourceName)); // sets fixedValue
+    // The attributes this gets/sets should not need to be localized (max/min
+    // value for example). Just use the default language.
+    int language = EDMessages.DEFAULT_LANGUAGE;
     destinationName =
         String2.canonical(
             tDestinationName == null || tDestinationName.length() == 0
                 ? tSourceName
                 : tDestinationName);
     sourceAttributes = tSourceAttributes == null ? new Attributes() : tSourceAttributes;
-    addAttributes = tAddAttributes == null ? new Attributes() : tAddAttributes;
+    addAttributes = tAddAttributes == null ? new LocalizedAttributes() : tAddAttributes;
 
     sourceDataType = tSourceDataType;
     if (sourceDataType != null && sourceDataType.equals("boolean")) {
@@ -376,20 +388,22 @@ public class EDV {
     // min=" + destinationMin);
 
     // makeCombinedAttributes
-    makeCombinedAttributes();
+    makeCombinedAttributes(language);
 
     // after makeCombinedAttributes
     // get longName for erddap use; the approach below is more conservative than suggestLongName
-    longName = combinedAttributes().getString("long_name"); // all sources are already canonical
-    if (longName == null) longName = combinedAttributes().getString("standard_name");
+    longName =
+        combinedAttributes().getString(language, "long_name"); // all sources are already canonical
+    if (longName == null) longName = combinedAttributes().getString(language, "standard_name");
     if (longName == null) longName = destinationName;
-    units = combinedAttributes().getString("units"); // may be null; already canonical
-    decimal_digits = combinedAttributes().getInt(DECIMAL_DIGITS); // may be null -> MAX_VALUE
-    if (decimal_digits < 0 || decimal_digits >= Math2.Ten.length)
+    units = combinedAttributes().getString(language, "units"); // may be null; already canonical
+    decimal_digits =
+        combinedAttributes().getInt(language, DECIMAL_DIGITS); // may be null -> MAX_VALUE
+    if (decimal_digits < 0 || decimal_digits >= Math2.Ten.size())
       decimal_digits = Integer.MAX_VALUE;
 
     // extractScaleAddOffset     It sets destinationDataType and destinationDataPAType
-    extractScaleAddOffset();
+    extractScaleAddOffset(language);
 
     if (isFixedValue()) {
       destinationMin =
@@ -407,7 +421,7 @@ public class EDV {
     // missing_value (CF deprecated) and _FillValue metadata.
     // ERDDAP doesn't care, doesn't change and just passes through whatever
     // the metadata specifies.
-    PrimitiveArray pa = combinedAttributes.get("missing_value");
+    PrimitiveArray pa = combinedAttributes.get(language, "missing_value");
     if (pa != null) {
       // attributes are supposed to be unsigned if _Unsigned=true, but sometimes aren't
       stringMissingValue = pa.getString(0);
@@ -422,11 +436,11 @@ public class EDV {
         stringMissingValue = "";
         PrimitiveArray pa2 = PrimitiveArray.factory(destinationDataPAType, 1, false);
         pa2.addDouble(destinationMissingValue);
-        combinedAttributes.set("missing_value", pa2);
+        combinedAttributes.set(language, "missing_value", pa2);
       }
     }
 
-    pa = combinedAttributes.get("_FillValue");
+    pa = combinedAttributes.get(language, "_FillValue");
     if (pa != null) {
       // attributes are supposed to be unsigned if _Unsigned=true, but sometimes aren't
       stringFillValue = pa.getString(0);
@@ -440,7 +454,7 @@ public class EDV {
         stringFillValue = "";
         PrimitiveArray pa2 = PrimitiveArray.factory(destinationDataPAType, 1, false);
         pa2.addDouble(destinationFillValue);
-        combinedAttributes.set("_FillValue", pa2);
+        combinedAttributes.set(language, "_FillValue", pa2);
         // String2.log(">>EDV " + tSourceName + " _FillValue pa2=" + pa2.toString());
       }
     }
@@ -455,12 +469,12 @@ public class EDV {
         String2.isSomething(stringFillValue) ? stringFillValue : stringMissingValue;
 
     // call after 'safe' values set
-    suggestAddFillValue(tDatasetID);
+    suggestAddFillValue(language, tDatasetID);
 
     // after extractScaleAddOffset, adjust valid_range
-    PrimitiveArray vr = combinedAttributes.remove("unpacked_valid_range");
+    PrimitiveArray vr = combinedAttributes.removeAndGetDefault("unpacked_valid_range");
     if (vr == null) {
-      vr = combinedAttributes.remove("valid_range");
+      vr = combinedAttributes.removeAndGetDefault("valid_range");
       if (vr != null && vr.size() == 2) {
         // adjust valid_range
         // attributes are supposed to be unsigned if _Unsigned=true, but sometimes aren't
@@ -468,28 +482,30 @@ public class EDV {
         // vr is coming from and going to combinedAttributes. So okay if scaleAddOffset returns same
         // PA (not a new one).
         vr = vr.scaleAddOffset(destinationDataPAType, scaleFactor, addOffset);
-        combinedAttributes.set("valid_range", vr);
+        combinedAttributes.set(language, "valid_range", vr);
       }
     } else {
       // save unpacked_valid_range as valid_range (overwriting any previous version)
-      combinedAttributes.set("valid_range", vr);
+      combinedAttributes.set(language, "valid_range", vr);
     }
     // adjust valid_min and valid_max?
-    PrimitiveArray vMin = combinedAttributes.get("valid_min"); // attributes are never unsigned
+    PrimitiveArray vMin =
+        combinedAttributes.get(language, "valid_min"); // attributes are never unsigned
     if (vMin != null) {
       if (sourceIsUnsigned) vMin = vMin.makeUnsignedPA();
       // vMin is coming from and going to combinedAttributes. So okay if scaleAddOffset returns same
       // PA (not a new one).
       vMin = vMin.scaleAddOffset(destinationDataPAType, scaleFactor, addOffset);
-      combinedAttributes.set("valid_min", vMin);
+      combinedAttributes.set(language, "valid_min", vMin);
     }
-    PrimitiveArray vMax = combinedAttributes.get("valid_max"); // attributes are never unsigned
+    PrimitiveArray vMax =
+        combinedAttributes.get(language, "valid_max"); // attributes are never unsigned
     if (vMax != null) {
       if (sourceIsUnsigned) vMax = vMax.makeUnsignedPA();
       // vMax is coming from and going to combinedAttributes. So okay if scaleAddOffset returns same
       // PA (not a new one).
       vMax = vMax.scaleAddOffset(destinationDataPAType, scaleFactor, addOffset);
-      combinedAttributes.set("valid_max", vMax);
+      combinedAttributes.set(language, "valid_max", vMax);
     }
   }
 
@@ -511,10 +527,9 @@ public class EDV {
       String tSourceName,
       String tDestinationName,
       Attributes tSourceAttributes,
-      Attributes tAddAttributes,
+      LocalizedAttributes tAddAttributes,
       String tSourceDataType)
       throws Throwable {
-
     this(
         tDatasetID,
         tSourceName,
@@ -524,26 +539,27 @@ public class EDV {
         tSourceDataType,
         PAOne.fromDouble(Double.NaN), // it's NaN, so type doesn't matter
         PAOne.fromDouble(Double.NaN));
-
+    int language = EDMessages.DEFAULT_LANGUAGE;
     // min max  from actual_range, actual_min, actual_max, data_min, or data_max
-    PAOne mm[] = extractActualRange(); // may be low,high or high,low,   or nulls
+    PAOne mm[] = extractActualRange(language); // may be low,high or high,low,   or nulls
     setDestinationMinMax(mm[0], mm[1]);
   }
 
   /** This generates combined attributes from addAttributes and sourceAttributes. */
-  protected void makeCombinedAttributes() throws Throwable {
-    combinedAttributes = new Attributes(addAttributes, sourceAttributes); // order is important
+  protected void makeCombinedAttributes(int language) throws Throwable {
+    combinedAttributes =
+        new LocalizedAttributes(addAttributes, sourceAttributes); // order is important
     combinedAttributes.removeValue("\"null\"");
 
     // test presence and validity of colorBar attributes
     // ERDDAP.doWmsGetMap relies on these tests.
-    String tMinS = combinedAttributes.getString("colorBarMinimum");
-    String tMaxS = combinedAttributes.getString("colorBarMaximum");
+    String tMinS = combinedAttributes.getString(language, "colorBarMinimum");
+    String tMaxS = combinedAttributes.getString(language, "colorBarMaximum");
     double tMin = String2.parseDouble(tMinS);
     double tMax = String2.parseDouble(tMaxS);
-    String tPalette = combinedAttributes.getString("colorBarPalette");
-    String tContinuous = combinedAttributes.getString("colorBarContinuous");
-    String tScale = combinedAttributes.getString("colorBarScale");
+    String tPalette = combinedAttributes.getString(language, "colorBarPalette");
+    String tContinuous = combinedAttributes.getString(language, "colorBarContinuous");
+    String tScale = combinedAttributes.getString(language, "colorBarScale");
     if (tMinS != null && !Double.isFinite(tMin))
       throw new IllegalArgumentException("colorBarMinimum=" + tMin + " must be a valid number.");
     if (tMaxS != null && !Double.isFinite(tMax))
@@ -552,17 +568,17 @@ public class EDV {
     if (hasColorBarMinMax && tMin >= tMax) // this may change if flipped range is allowed
     throw new IllegalArgumentException(
           "colorBarMinimum=" + tMin + " must be less than colorBarMaximum=" + tMax + ".");
-    if (tPalette != null && String2.indexOf(EDStatic.palettes, tPalette) < 0)
+    if (tPalette != null && String2.indexOf(EDStatic.messages.palettes, tPalette) < 0)
       throw new IllegalArgumentException(
           "colorBarPalette="
               + tPalette
               + " must be one of "
-              + String2.toCSSVString(EDStatic.palettes)
+              + String2.toCSSVString(EDStatic.messages.palettes)
               + " (default='Rainbow').");
     if (tContinuous != null && !tContinuous.equals("true") && !tContinuous.equals("false"))
       throw new IllegalArgumentException(
           "colorBarContinuous=" + tPalette + " must be 'true' (the default) or 'false'.");
-    if (tScale != null && String2.indexOf(VALID_SCALES, tScale) < 0)
+    if (tScale != null && VALID_SCALES.indexOf(tScale) < 0)
       throw new IllegalArgumentException(
           "colorBarScale="
               + tScale
@@ -579,10 +595,10 @@ public class EDV {
    * set scaleAddOffset accordingly. This removes the scale and addOffset attributes from source-
    * add- and combinedAttributes. This sets destinationDataType and destinationDataPAType.
    */
-  protected void extractScaleAddOffset() {
+  protected void extractScaleAddOffset(int language) {
 
-    PrimitiveArray sf = combinedAttributes.remove("scale_factor");
-    PrimitiveArray ao = combinedAttributes.remove("add_offset");
+    PrimitiveArray sf = combinedAttributes.removeAndGetDefault("scale_factor");
+    PrimitiveArray ao = combinedAttributes.removeAndGetDefault("add_offset");
     if (sf == null && ao == null) {
       destinationDataType = sourceDataType;
       destinationDataPAType = sourceDataPAType;
@@ -591,7 +607,7 @@ public class EDV {
 
     // scaleAddOffset will be used
     scaleAddOffset = true;
-    PrimitiveArray un = combinedAttributes.remove("_Unsigned");
+    PrimitiveArray un = combinedAttributes.removeAndGetDefault("_Unsigned");
     sourceIsUnsigned =
         un != null && "true".equals(un.toString()) && PAType.isIntegerType(sourceDataPAType);
 
@@ -615,7 +631,7 @@ public class EDV {
           &&
           // if floating type, '_Unsigned'=true is nonsense
           PAType.isIntegerType(sourceDataPAType))
-        combinedAttributes.set("_Unsigned", un); // re-set it
+        combinedAttributes.set(language, "_Unsigned", un); // re-set it
       // but destinationDataType(Class) is left as new data type
     }
     if (verbose && scaleAddOffset)
@@ -635,11 +651,12 @@ public class EDV {
    * values from combinedAttributes. This removes the actual_range, data_min, or data_max attribute
    * from source- add- and combinedAttributes.
    *
+   * @param language the index of the selected language
    * @return a PAOne[2] (always) with sourceMin and sourceMax values from actual_range, data_min, or
    *     data_max metadata (or null's). NOTE: for EDVGridAxis this indicates order or storage, so
    *     may be low,high or high,low.
    */
-  protected PAOne[] extractActualRange() {
+  protected PAOne[] extractActualRange(int language) {
 
     // if any are specified, they must be the same data type as destinationClass.
     PAType destPAType = destinationDataPAType();
@@ -658,30 +675,30 @@ public class EDV {
 
     // always remove
     PAOne amm[] = {
-      combinedAttributes.getPAOne("actual_min"), // null if not found
-      combinedAttributes.getPAOne("actual_max")
+      combinedAttributes.getPAOne(language, "actual_min"), // null if not found
+      combinedAttributes.getPAOne(language, "actual_max")
     };
-    pa = combinedAttributes.remove("actual_min");
+    pa = combinedAttributes.removeAndGetDefault("actual_min");
     if (pa != null && pa.elementType() != destPAType && willChange && !pa.isFloatingPointType())
       throw new RuntimeException(msg);
-    pa = combinedAttributes.remove("actual_max");
+    pa = combinedAttributes.removeAndGetDefault("actual_max");
     if (pa != null && pa.elementType() != destPAType && willChange && !pa.isFloatingPointType())
       throw new RuntimeException(msg);
 
     // always remove
     PAOne dmm[] = {
-      combinedAttributes.getPAOne("data_min"), // NaN if not found
-      combinedAttributes.getPAOne("data_max")
+      combinedAttributes.getPAOne(language, "data_min"), // NaN if not found
+      combinedAttributes.getPAOne(language, "data_max")
     };
-    pa = combinedAttributes.remove("data_min");
+    pa = combinedAttributes.removeAndGetDefault("data_min");
     if (pa != null && pa.elementType() != destPAType && willChange && !pa.isFloatingPointType())
       throw new RuntimeException(msg);
-    pa = combinedAttributes.remove("data_max");
+    pa = combinedAttributes.removeAndGetDefault("data_max");
     if (pa != null && pa.elementType() != destPAType && willChange && !pa.isFloatingPointType())
       throw new RuntimeException(msg);
 
     // priority to actual_range
-    pa = combinedAttributes.remove("actual_range"); // always remove
+    pa = combinedAttributes.removeAndGetDefault("actual_range"); // always remove
     if (pa != null && pa.elementType() != destPAType && willChange && !pa.isFloatingPointType())
       throw new RuntimeException(msg);
     if (pa != null && pa.size() == 2) {
@@ -702,8 +719,10 @@ public class EDV {
    * This is now defined in CF-1.7, with unpacked values, smallest and largest.
    *
    * <p>EDVGridAxis overwrites this to use firstDestinationValue and lastDestinationValue.
+   *
+   * @param language the index of the selected language
    */
-  public void setActualRangeFromDestinationMinMax() {
+  public void setActualRangeFromDestinationMinMax(int language) {
     /*
     actual_range and =NaN fixedValue variables:
     Technically, if a variable has a fixedValue, then the actual_range should be determined
@@ -727,7 +746,7 @@ public class EDV {
       PrimitiveArray pa = PrimitiveArray.factory(destinationDataPAType(), 2, false);
       pa.addPAOne(destinationMin);
       pa.addPAOne(destinationMax);
-      combinedAttributes.set("actual_range", pa);
+      combinedAttributes.set(language, "actual_range", pa);
       if (reallyVerbose)
         String2.log(
             "  setActualRange "
@@ -739,7 +758,7 @@ public class EDV {
                 + " paType="
                 + destinationDataPAType()
                 + " "
-                + pa.toString());
+                + pa);
     }
   }
 
@@ -747,11 +766,13 @@ public class EDV {
    * This does the most common thing with extractActualRange and
    * setActualRangeFromDestinationMinMax(). This must be done after scaleFactor and addOffset have
    * be determined.
+   *
+   * @param language the index of the selected language
    */
-  public void extractAndSetActualRange() {
-    PAOne mm[] = extractActualRange();
+  public void extractAndSetActualRange(int language) {
+    PAOne mm[] = extractActualRange(language);
     setDestinationMinMax(mm[0], mm[1]);
-    setActualRangeFromDestinationMinMax();
+    setActualRangeFromDestinationMinMax(language);
   }
 
   /**
@@ -815,30 +836,30 @@ public class EDV {
 
     if ((destinationDataPAType == PAType.FLOAT || destinationDataPAType == PAType.DOUBLE)
         && decimal_digits >= 0
-        && decimal_digits < Math2.Ten.length) {
+        && decimal_digits < Math2.Ten.size()) {
       // okay
     } else {
       decimal_digits = Integer.MAX_VALUE;
       combinedAttributes.remove(DECIMAL_DIGITS);
     }
 
-    if (EDStatic.variablesMustHaveIoosCategory) {
-      String ic = combinedAttributes().getString("ioos_category");
+    if (EDStatic.config.variablesMustHaveIoosCategory) {
+      int language = EDMessages.DEFAULT_LANGUAGE;
+      String ic = combinedAttributes().getString(language, "ioos_category");
       Test.ensureSomethingUnicode(ic, errorInMethod + "ioos_category");
       Test.ensureTrue(
-          String2.indexOf(IOOS_CATEGORIES, ic) >= 0,
+          String2.caseInsensitiveIndexOf(EDV.IOOS_CATEGORIES, ic) >= 0,
           errorInMethod + "ioos_category=\"" + ic + "\" isn't a valid category.");
     }
 
     // Don't test Test.ensureSomethingUnicode(sourceAttributes, errorInMethod + "sourceAttributes");
     // Admin can't control source. addAttributes may overwrite offending characters.
-    Test.ensureSomethingUnicode(addAttributes, errorInMethod + "addAttributes");
-    EDStatic.updateUrls(null, combinedAttributes);
+    addAttributes.ensureSomethingUnicode(errorInMethod + "addAttributes");
+    combinedAttributes.updateUrls();
     combinedAttributes.ensureNamesAreVariableNameSafe(
         "In the combined attributes for the variable with destinationName="
             + String2.toJson(destinationName));
-    Test.ensureSomethingUnicode(
-        combinedAttributes,
+    combinedAttributes.ensureSomethingUnicode(
         errorInMethod + "combinedAttributes (but probably caused by the source attributes)");
     if (scaleAddOffset && destinationDataPAType == PAType.STRING)
       throw new IllegalArgumentException(
@@ -862,7 +883,7 @@ public class EDV {
         + "\n  units="
         + units
         + "\n  ioosCategory="
-        + combinedAttributes().getString("ioos_category")
+        + combinedAttributes().getString(EDMessages.DEFAULT_LANGUAGE, "ioos_category")
         + "\n  sourceDataType="
         + sourceDataType
         + "\n  fixedValue="
@@ -1077,8 +1098,8 @@ public class EDV {
   }
 
   /**
-   * The destination units for this variable (presumably using the EDStatic.units_standard, e.g.,
-   * UDUNITS).
+   * The destination units for this variable (presumably using the EDStatic.config.units_standard,
+   * e.g., UDUNITS).
    *
    * @return the destination units for this variable (e.g., "m") (may be null).
    */
@@ -1094,7 +1115,7 @@ public class EDV {
   public String ucumUnits() {
     // not yet set?
     if ("\u0000".equals(ucumUnits)) {
-      if ("UDUNITS".equals(EDStatic.units_standard)) {
+      if ("UDUNITS".equals(EDStatic.config.units_standard)) {
         try {
           ucumUnits = Units2.udunitsToUcum(units()); // null returns null
         } catch (Throwable t) {
@@ -1112,16 +1133,6 @@ public class EDV {
     }
 
     return ucumUnits;
-  }
-
-  /**
-   * The alphabetical list of the IOOS categories options for variables.
-   *
-   * @return the alphabetical list of valid categories for variables. This is the internal String[],
-   *     so don't change it.
-   */
-  public String[] ioosCategories() {
-    return IOOS_CATEGORIES;
   }
 
   /**
@@ -1179,15 +1190,6 @@ public class EDV {
    */
   public PAType destinationDataPAType() {
     return destinationDataPAType;
-  }
-
-  /**
-   * The number of bytes per element of source data (Strings arbitrarily return 20).
-   *
-   * @return the number of bytes per element of source data (Strings arbitrarily return 20)
-   */
-  public int sourceBytesPerElement() {
-    return PAType.elementSize(sourceDataPAType);
   }
 
   /**
@@ -1346,15 +1348,6 @@ public class EDV {
   }
 
   /**
-   * This returns true if the source if scaleAddOffset is true and _Unsigned="true".
-   *
-   * @return true if the source has _Unsigned="true".
-   */
-  public boolean sourceIsUnsigned() {
-    return sourceIsUnsigned;
-  }
-
-  /**
    * This returns true if the destinationValues equal the sourceValues (e.g., scaleFactor = 1 and
    * addOffset = 0). <br>
    * Some subclasses overwrite this to cover other situations: <br>
@@ -1394,8 +1387,9 @@ public class EDV {
    * (or eddDefaultDrawLandMask if drawLandMask not specified in combinedAttributes).
    */
   public String drawLandMask(String eddDefaultDrawLandMask) {
-    String dlm = combinedAttributes().getString("drawLandMask");
-    int which = String2.indexOf(SgtMap.drawLandMask_OPTIONS, dlm);
+    int language = EDMessages.DEFAULT_LANGUAGE;
+    String dlm = combinedAttributes().getString(language, "drawLandMask");
+    int which = SgtMap.drawLandMask_OPTIONS.indexOf(dlm);
     return which < 1 ? eddDefaultDrawLandMask : dlm;
   }
 
@@ -1424,15 +1418,13 @@ public class EDV {
     }
 
     // change to destType and scaleAddOffset if needed
-    PrimitiveArray pa =
-        scaleAddOffset
-            ?
-            // this is method is okay if scaleAddOffset returns same PA (not a new one).
-            source.scaleAddOffset(sourceIsUnsigned, destinationDataPAType, scaleFactor, addOffset)
-            : PrimitiveArray.factory(
-                destinationDataPAType,
-                source); // if already correct type, maxIsMV setting won't be changed
-    return pa;
+    // this is method is okay if scaleAddOffset returns same PA (not a new one).
+    // if already correct type, maxIsMV setting won't be changed
+    return scaleAddOffset
+        ?
+        // this is method is okay if scaleAddOffset returns same PA (not a new one).
+        source.scaleAddOffset(sourceIsUnsigned, destinationDataPAType, scaleFactor, addOffset)
+        : PrimitiveArray.factory(destinationDataPAType, source);
   }
 
   /**
@@ -1594,14 +1586,14 @@ public class EDV {
     if (!Double.isFinite(tMax)) {
       if (this instanceof EDVTimeStamp) {
         // next midnight Z
-        GregorianCalendar gc = Calendar2.newGCalendarZulu();
+        ZonedDateTime dt = ZonedDateTime.now(ZoneOffset.UTC);
         try {
-          Calendar2.clearSmallerFields(gc, Calendar2.DATE);
+          dt = Calendar2.clearSmallerFields(dt, Calendar2.DATE);
         } catch (Throwable t) {
           String2.log(MustBe.throwableToString(t));
         }
-        gc.add(Calendar2.DATE, 1);
-        tMax = Calendar2.gcToEpochSeconds(gc);
+        dt = dt.plusDays(1);
+        tMax = Calendar2.zdtToEpochSeconds(dt);
       } else return -1;
     }
     if (tMax == tMin) return 0;
@@ -1705,9 +1697,10 @@ public class EDV {
    * <p>Results PrimitiveArrays with integerType and char data from this var should use
    * setMaxIsMV(hasMv()).
    *
+   * @param language the index of the selected language
    * @param tDatasetID for diagnostic messages
    */
-  public void suggestAddFillValue(String tDatasetID) {
+  public void suggestAddFillValue(int language, String tDatasetID) {
 
     // AxisVariables can't have missing values
     if (this instanceof EDVGridAxis) {
@@ -1715,7 +1708,7 @@ public class EDV {
         String attName = i == 0 ? "_FillValue" : "missing_value";
         // just look at combinedAtts because addAtts may have e.g., _FillValue=null to cancel
         // erroneous sourceAtts attribute
-        if (String2.isSomething(combinedAttributes.getString(attName)))
+        if (String2.isSomething(combinedAttributes.getString(language, attName)))
           throw new IllegalArgumentException(
               String2.ERROR
                   + " in datasets.xml for datasetID=\""
@@ -1747,29 +1740,31 @@ public class EDV {
 
     // if it has mv or fv, source or add attributes (even if "null"), we're done
     if (String2.isSomething(sourceAttributes.getString("_FillValue"))
-        || String2.isSomething(addAttributes.getString("_FillValue"))
+        || String2.isSomething(addAttributes.getString(language, "_FillValue"))
         || // "null" is okay - it shows admin is aware of issue
         String2.isSomething(sourceAttributes.getString("missing_value"))
         || String2.isSomething(
             addAttributes.getString(
-                "missing_value"))) { // "null" is okay - it shows admin is aware of issue
+                language, "missing_value"))) { // "null" is okay - it shows admin is aware of issue
       return;
     }
 
     // suggest adding it to the variable's addAttributes
     PAOne tmv = PrimitiveArray.factory(sourceDataPAType, 1, false).missingValue();
-    EDStatic.suggestAddFillValueCSV.append(
-        String2.toJson(tDatasetID)
-            + ","
-            + String2.toJson(sourceName)
-            + ","
-            + String2.toJson(
-                "<att name=\"_FillValue\" type=\""
-                    + tmv.pa().elementTypeString()
-                    + "\">"
-                    + tmv.toString()
-                    + "</att>")
-            + "\n");
+    synchronized (EDStatic.suggestAddFillValueCSV) {
+      EDStatic.suggestAddFillValueCSV.append(
+          String2.toJson(tDatasetID)
+              + ","
+              + String2.toJson(sourceName)
+              + ","
+              + String2.toJson(
+                  "<att name=\"_FillValue\" type=\""
+                      + tmv.pa().elementTypeString()
+                      + "\">"
+                      + tmv
+                      + "</att>")
+              + "\n");
+    }
     String2.log(
         "Add _FillValue Attribute?  "
             + // This exact message is noted in setupDatasetsXml.html
@@ -1780,7 +1775,7 @@ public class EDV {
             + ", in the <addAttributes> section, add <att name=\"_FillValue\" type=\""
             + tmv.pa().elementTypeString()
             + "\">"
-            + tmv.toString()
+            + tmv
             + "</att> .");
   }
 
@@ -1809,7 +1804,7 @@ public class EDV {
    *
    * @return the attributes which will be added when data is extracted.
    */
-  public Attributes addAttributes() {
+  public LocalizedAttributes addAttributes() {
     return addAttributes;
   }
 
@@ -1818,55 +1813,8 @@ public class EDV {
    *
    * @return the source+add attributes.
    */
-  public Attributes combinedAttributes() {
+  public LocalizedAttributes combinedAttributes() {
     return combinedAttributes;
-  }
-
-  /**
-   * This converts a deg°[min'[sec"]][D] into decimal degrees. deg, min, or sec can be a decimal
-   * value. [min'[sec"]], [sec"], '[D]' is optional. A 'D'irection value of E or N is ignored, but W
-   * or S is treated as *-1.
-   *
-   * @param location deg°[min'[sec"]][D]
-   * @return the location as decimal degrees (or NaN if invalid)
-   */
-  public static double toDecimalDegrees(String location) {
-    if (location == null) return Double.NaN;
-    location = location.trim();
-    if (location.length() == 0) return Double.NaN;
-
-    // deal with 'D'irection
-    char end = location.charAt(location.length() - 1);
-    double factor = 1;
-    if (end == 'E' || end == 'N') {
-      location = location.substring(0, location.length() - 1);
-    } else if (end == 'W' || end == 'S') {
-      factor = -1;
-      location = location.substring(0, location.length() - 1);
-    }
-    ;
-    int len = location.length();
-
-    // just degrees?
-    int degPo = location.indexOf('°');
-    if (degPo < 0) degPo = len;
-    if (degPo >= len - 1) return factor * String2.parseDouble(location.substring(0, degPo));
-
-    // just deg min?
-    int minPo = location.indexOf('\'');
-    if (minPo < 0) minPo = len;
-    if (minPo >= len - 1)
-      return factor
-          * (String2.parseDouble(location.substring(0, degPo))
-              + String2.parseDouble(location.substring(degPo + 1, minPo)) / 60);
-
-    // deg min sec
-    int secPo = location.indexOf('"');
-    if (secPo < 0) secPo = len;
-    return factor
-        * (String2.parseDouble(location.substring(0, degPo))
-            + String2.parseDouble(location.substring(degPo + 1, minPo)) / 60
-            + String2.parseDouble(location.substring(minPo + 1, secPo)) / 3600);
   }
 
   /** This returns true if this variable is probably longitude. */
@@ -1925,7 +1873,7 @@ public class EDV {
         tUnits.indexOf("degrees west") >= 0
         || // some goofy datasets
         tUnits.startsWith("ddd.d")
-        || String2.indexOf(LON_UNITS_VARIANTS, tUnits) >= 0;
+        || LON_UNITS_VARIANTS.indexOf(tUnits) >= 0;
   }
 
   /**
@@ -1942,6 +1890,6 @@ public class EDV {
         || tUnits.indexOf("decimal degrees") >= 0
         || tUnits.indexOf("degrees north") >= 0
         || tUnits.startsWith("dd.d")
-        || String2.indexOf(LAT_UNITS_VARIANTS, tUnits) >= 0;
+        || LAT_UNITS_VARIANTS.indexOf(tUnits) >= 0;
   }
 }

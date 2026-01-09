@@ -1,7 +1,6 @@
 package gov.noaa.pfel.erddap.dataset;
 
 import com.cohort.array.Attributes;
-import com.cohort.util.Calendar2;
 import com.cohort.util.File2;
 import com.cohort.util.MustBe;
 import com.cohort.util.String2;
@@ -10,7 +9,7 @@ import gov.noaa.pfel.erddap.util.EDStatic;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import tags.TagMissingDataset;
+import tags.TagDisabledMissingDataset;
 import testDataset.Initialization;
 
 class EDDTableFromCassandraTests {
@@ -27,7 +26,7 @@ class EDDTableFromCassandraTests {
    */
   @ParameterizedTest
   @ValueSource(ints = {2, 3})
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testGenerateDatasetsXml(int version) throws Throwable {
     // String2.log("\n*** EDDTableFromCassandra.testGenerateDatasetsXml");
     // testVerboseOn();
@@ -623,17 +622,16 @@ class EDDTableFromCassandraTests {
    * @throws Throwable if trouble
    */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testBasic() throws Throwable {
     // String2.log("\n*** EDDTableFromCassandra.testBasic");
     // testVerboseOn();
     int language = 0;
     long cumTime = 0;
     String query;
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
     String tName, results, expected;
     int po;
-    String today = Calendar2.getCurrentISODateTimeStringZulu().substring(0, 10);
     String tDatasetID = "cass_bobKeyspace_bobTable";
 
     try {
@@ -1202,17 +1200,15 @@ class EDDTableFromCassandraTests {
    * @throws Throwable if trouble
    */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testMaxRequestFraction() throws Throwable {
     // String2.log("\n*** EDDTableFromCassandra.testMaxRequestFraction");
     // testVerboseOn();
     int language = 0;
     long cumTime = 0;
     String query = null;
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
     String tName, results, expected;
-    int po;
-    String today = Calendar2.getCurrentISODateTimeStringZulu().substring(0, 10);
     String tDatasetID = "cassTestFraction";
 
     try {
@@ -1307,17 +1303,16 @@ class EDDTableFromCassandraTests {
    * @throws Throwable if trouble
    */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testCass1Device() throws Throwable {
     // String2.log("\n*** EDDTableFromCassandra.testCass1Device");
     // testVerboseOn();
     int language = 0;
     long cumTime = 0;
     String query;
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
     String tName, results, expected;
     int po;
-    String today = Calendar2.getCurrentISODateTimeStringZulu().substring(0, 10);
     String tDatasetID = "cass1Device";
 
     try {
@@ -1714,7 +1709,7 @@ class EDDTableFromCassandraTests {
    * @throws Throwable if trouble
    */
   @org.junit.jupiter.api.Test
-  @TagMissingDataset
+  @TagDisabledMissingDataset
   void testStatic() throws Throwable {
     // String2.log("\n*** EDDTableFromCassandra.testStatic");
     // testVerboseOn();
@@ -1723,10 +1718,9 @@ class EDDTableFromCassandraTests {
     // debugMode = true;
     long cumTime = 0;
     String query;
-    String dir = EDStatic.fullTestCacheDirectory;
+    String dir = EDStatic.config.fullTestCacheDirectory;
     String tName, results, expected;
     int po;
-    String today = Calendar2.getCurrentISODateTimeStringZulu().substring(0, 10);
     String tDatasetID = "cass_bobKeyspace_staticTest";
 
     try {
