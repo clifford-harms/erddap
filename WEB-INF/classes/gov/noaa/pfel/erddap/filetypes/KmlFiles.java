@@ -72,6 +72,22 @@ public class KmlFiles extends ImageTypes {
         requestInfo.getEDDGrid());
   }
 
+  /**
+   * Public bridge for internal callers that need grid KML output but should
+   * not need to reference HttpServletRequest directly.
+   */
+  public boolean saveGridAsKml(
+          DapRequestInfo requestInfo, OutputStreamSource outputStreamSource) throws Throwable {
+
+    return saveAsKml(
+            requestInfo.request(),
+            requestInfo.language(),
+            requestInfo.loggedInAs(),
+            requestInfo.userDapQuery(),
+            outputStreamSource,
+            requestInfo.getEDDGrid());
+  }
+
   @Override
   public String getHelpText(int language) {
     return EDStatic.messages.get(Message.FILE_HELP_TABLE_KML, language);
