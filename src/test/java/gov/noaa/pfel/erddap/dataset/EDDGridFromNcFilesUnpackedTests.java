@@ -13,7 +13,6 @@ import gov.noaa.pfel.erddap.GenerateDatasetsXml;
 import gov.noaa.pfel.erddap.util.EDMessages;
 import gov.noaa.pfel.erddap.util.EDStatic;
 import java.nio.file.Path;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,17 +24,10 @@ import ucar.nc2.NetcdfFile;
 import ucar.nc2.Variable;
 
 class EDDGridFromNcFilesUnpackedTests {
-  static boolean initialCroissantSetting = false;
 
   @BeforeAll
   static void init() {
     Initialization.edStatic();
-    initialCroissantSetting = EDStatic.config.generateCroissantSchema;
-  }
-
-  @AfterEach
-  void cleanup() {
-    EDStatic.config.generateCroissantSchema = initialCroissantSetting;
   }
 
   /**
@@ -369,10 +361,8 @@ class EDDGridFromNcFilesUnpackedTests {
   /**
    * @throws Throwable if trouble
    */
-  @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void testSchema(boolean generateCroissantSchema) throws Throwable {
-    EDStatic.config.generateCroissantSchema = generateCroissantSchema;
+  @org.junit.jupiter.api.Test
+  void testSchema() throws Throwable {
     int language = 0;
     String tName, results, tResults, expected;
 
@@ -441,32 +431,36 @@ class EDDGridFromNcFilesUnpackedTests {
             + "  \"distribution\": [\n"
             + "  {\n"
             + "    \"@type\": \"cr:FileObject\",\n"
-            + "    \"@id\": \"scale_factor.nc\",\n"
-            + "    \"contentSize\": \"3220 B\",\n"
-            + "    \"contentUrl\": \"http://localhost:8080/erddap/files/testEDDGridFromNcFilesUnpacked/scale_factor.nc\",\n"
-            + "    \"encodingFormat\": \"application/x-netcdf\"\n"
+            + "    \"@id\": \"manifest\",\n"
+            + "    \"name\": \"manifest\",\n"
+            + "    \"description\": \"Manifest file containing the list of all data files.\",\n"
+            + "    \"contentUrl\": \"http://localhost:8080/erddap/files/testEDDGridFromNcFilesUnpacked.manifest\",\n"
+            + "    \"encodingFormat\": \"text/csv\"\n"
             + "  },\n"
             + "  {\n"
             + "    \"@type\": \"cr:FileSet\",\n"
-            + "    \"@id\": \"testEDDGridFromNcFilesUnpackedFiles\",\n"
-            + "    \"description\": \"Files that contain the data.\",\n"
-            + "    \"encodingFormat\": \"application/json\",\n"
-            + "    \"includes\": \"http://localhost:8080/erddap/files/testEDDGridFromNcFilesUnpacked/*.*\"\n"
+            + "    \"@id\": \"files\",\n"
+            + "    \"name\": \"files\",\n"
+            + "    \"description\": \"The set of data files.\",\n"
+            + "    \"containedIn\": { \"@id\": \"manifest\" },\n"
+            + "    \"encodingFormat\": \"*/*\",\n"
+            + "    \"includes\": \"*\"\n"
             + "  }\n"
             + "  ],\n"
             + "  \"recordSet\": [\n"
             + "    {\n"
             + "      \"@type\": \"cr:RecordSet\",\n"
-            + "      \"@id\": \"dataRecordSet\",\n"
+            + "      \"@id\": \"default\",\n"
+            + "      \"name\": \"default\",\n"
             + "      \"field\": [\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/time\",\n"
+            + "          \"@id\": \"default/time\",\n"
             + "          \"description\": \"reference time of sst field\",\n"
             + "          \"dataType\": \"cr:Float64\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testEDDGridFromNcFilesUnpackedFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
             + "              \"column\": \"time\"\n"
@@ -475,40 +469,40 @@ class EDDGridFromNcFilesUnpackedTests {
             + "        },\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/latitude\",\n"
+            + "          \"@id\": \"default/latitude\",\n"
             + "          \"description\": \"Latitude\",\n"
             + "          \"dataType\": \"cr:Float32\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testEDDGridFromNcFilesUnpackedFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
-            + "              \"column\": \"latitude\"\n"
+            + "              \"column\": \"lat\"\n"
             + "            }\n"
             + "          }\n"
             + "        },\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/longitude\",\n"
+            + "          \"@id\": \"default/longitude\",\n"
             + "          \"description\": \"Longitude\",\n"
             + "          \"dataType\": \"cr:Float32\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testEDDGridFromNcFilesUnpackedFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
-            + "              \"column\": \"longitude\"\n"
+            + "              \"column\": \"lon\"\n"
             + "            }\n"
             + "          }\n"
             + "        },\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/analysed_sst\",\n"
+            + "          \"@id\": \"default/analysed_sst\",\n"
             + "          \"description\": \"analysed sea surface temperature\",\n"
             + "          \"dataType\": \"cr:Float64\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testEDDGridFromNcFilesUnpackedFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
             + "              \"column\": \"analysed_sst\"\n"

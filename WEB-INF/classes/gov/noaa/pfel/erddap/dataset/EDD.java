@@ -59,7 +59,7 @@ import io.github.classgraph.AnnotationClassRef;
 import io.github.classgraph.AnnotationInfo;
 import io.github.classgraph.ClassGraph;
 import io.github.classgraph.ClassInfo;
-import io.github.classgraph.MethodInfo;
+import io.github.classgraph.ClassInfoList;
 import io.github.classgraph.ScanResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -82,7 +82,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -90,7 +89,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.document.Field;
 import org.apache.lucene.document.StringField;
@@ -540,44 +538,61 @@ public abstract class EDD {
         .toList();
   }
 
+  /** Helper method to load a class by name using the context ClassLoader. */
+  @SuppressWarnings("unchecked")
+  private static <T> Class<T> loadClass(
+      ClassInfo classInfo, Class<T> superType, ClassLoader webappClassLoader) {
+    try {
+      return (Class<T>)
+          Class.forName(classInfo.getName(), false, webappClassLoader).asSubclass(superType);
+    } catch (ClassNotFoundException e) {
+      throw new RuntimeException("Failed to load class " + classInfo.getName(), e);
+    }
+  }
+
   /**
    * Scan classpath for concrete/non-abstract EDD subclasses in package gov.noaa.pfel.erddap.dataset
    * and store metadata for each discovered subclass in map of EDDClassInfo objects.
    */
   private static final Map<String, EDDFileTypeInfo> initEddFileTypeInfoMap() {
     String2.log("Scanning FileType classes in package " + FileTypeInterface.class.getPackageName());
+    ClassLoader webappClassLoader = Thread.currentThread().getContextClassLoader();
     try (ScanResult scanResult =
         new ClassGraph()
-            .enableAnnotationInfo()
+            .enableClassLoaders(webappClassLoader)
             .enableClassInfo()
-            .enableMethodInfo()
+            .enableAnnotationInfo()
             .acceptPackages(FileTypeInterface.class.getPackageName())
             .scan()) {
-      return scanResult.getSubclasses(FileTypeInterface.class).stream()
+      ClassInfoList classes =
+          FileTypeInterface.class.isInterface()
+              ? scanResult.getAllClassesImplementing(FileTypeInterface.class)
+              : scanResult.getAllSubclasses(FileTypeInterface.class);
+      return classes.stream()
           .filter(c -> !c.isAbstract())
-          .filter(c -> c.hasAnnotation(FileTypeClass.class))
+          .filter(c -> c.hasAnnotation(FileTypeClass.class.getName()))
           .collect(
               Collectors.toUnmodifiableMap(
                   classInfo -> getFileTypeName(classInfo),
                   classInfo ->
                       new EDDFileTypeInfo(
-                          classInfo.loadClass(FileTypeInterface.class),
-                          classInfo.getAnnotationInfo(FileTypeClass.class))));
+                          loadClass(classInfo, FileTypeInterface.class, webappClassLoader),
+                          classInfo.getAllAnnotationInfo().get(FileTypeClass.class.getName()))));
     }
   }
 
   /**
    * Get State (Sax handler) class for EDD class from annotation if it exists
    *
-   * @param eddClassInfo the ClassInfo object to check
+   * @param classInfo the ClassInfo object to check
    * @return Optional of a State subclass
    */
   private static final String getFileTypeName(ClassInfo classInfo) {
     return classInfo
-        .getAnnotationInfo(FileTypeClass.class)
+        .getAllAnnotationInfo()
+        .get(FileTypeClass.class.getName())
         .getParameterValues()
-        .get("fileTypeName")
-        .getValue()
+        .getValue("fileTypeName")
         .toString();
   }
 
@@ -603,56 +618,83 @@ public abstract class EDD {
    */
   private static final Map<String, EDDClassInfo> initEddClassInfoMap() {
     String2.log("Scanning EDD classes in package " + EDD.class.getPackageName());
+    ClassLoader webappClassLoader = Thread.currentThread().getContextClassLoader();
     try (ScanResult scanResult =
         new ClassGraph()
-            .enableAnnotationInfo()
+            .enableClassLoaders(webappClassLoader)
             .enableClassInfo()
+            .enableAnnotationInfo()
             .enableMethodInfo()
             .acceptPackages(EDD.class.getPackageName())
             .scan()) {
-      return scanResult.getSubclasses(EDD.class).stream()
+      return scanResult.getAllSubclasses(EDD.class).stream()
           .filter(c -> !c.isAbstract())
           .collect(
               Collectors.toUnmodifiableMap(
                   ClassInfo::getSimpleName,
                   classInfo ->
                       new EDDClassInfo(
-                          classInfo.loadClass(EDD.class),
-                          getFromXmlMethod(classInfo),
-                          getSaxHandler(classInfo))));
+                          loadClass(classInfo, EDD.class, webappClassLoader),
+                          getFromXmlMethod(classInfo, webappClassLoader),
+                          getSaxHandler(classInfo, webappClassLoader))));
     }
   }
 
   /**
    * Get State (Sax handler) class for EDD class from annotation if it exists
    *
-   * @param eddClassInfo the ClassInfo object to check
+   * @param classInfo the ClassInfo object to check
    * @return Optional of a State subclass
    */
-  private static final Optional<Class<State>> getSaxHandler(ClassInfo classInfo) {
-    return Stream.of(classInfo.getAnnotationInfo(SaxHandlerClass.class))
-        .filter(Objects::nonNull)
-        .map(AnnotationInfo::getParameterValues)
-        .map(parameterValues -> parameterValues.get("value"))
-        .filter(Objects::nonNull)
-        .map(annotationParameterValue -> (AnnotationClassRef) annotationParameterValue.getValue())
-        .filter(Objects::nonNull)
-        .map(annotationClassRef -> (Class<State>) annotationClassRef.loadClass())
-        .filter(Objects::nonNull)
-        .findFirst();
+  private static final Optional<Class<State>> getSaxHandler(
+      ClassInfo classInfo, ClassLoader webappClassLoader) {
+    AnnotationInfo annotationInfo =
+        classInfo.getAllAnnotationInfo().get(SaxHandlerClass.class.getName());
+    if (annotationInfo == null) {
+      return Optional.empty();
+    }
+    AnnotationClassRef classRef =
+        (AnnotationClassRef) annotationInfo.getParameterValues().getValue("value");
+    if (classRef == null) {
+      return Optional.empty();
+    }
+    try {
+      @SuppressWarnings("unchecked")
+      Class<State> clazz =
+          (Class<State>)
+              Class.forName(classRef.getName(), false, webappClassLoader).asSubclass(State.class);
+      return Optional.of(clazz);
+    } catch (ClassNotFoundException e) {
+      throw new RuntimeException("Failed to load SaxHandler class " + classRef.getName(), e);
+    }
   }
 
   /**
    * Get fromXml method annotated with EDDFromXmlMethod from EDD class if it exists
    *
-   * @param eddClassInfo the ClassInfo object to check
+   * @param classInfo the ClassInfo object to check
    * @return Optional of the fromXml method
    */
-  private static final Optional<Method> getFromXmlMethod(ClassInfo classInfo) {
+  private static final Optional<Method> getFromXmlMethod(
+      ClassInfo classInfo, ClassLoader webappClassLoader) {
     return classInfo.getMethodInfo("fromXml").stream()
-        .filter(mi -> mi.hasAnnotation(EDDFromXmlMethod.class))
-        .map(MethodInfo::loadClassAndGetMethod)
-        .findFirst();
+        .filter(mi -> mi.hasAnnotation(EDDFromXmlMethod.class.getName()))
+        .findFirst()
+        .map(
+            mi -> {
+              try {
+                Class<?> declaringClass =
+                    Class.forName(mi.getClassInfo().getName(), false, webappClassLoader);
+                Method m =
+                    declaringClass.getDeclaredMethod(
+                        "fromXml", Erddap.class, SimpleXMLReader.class);
+                m.setAccessible(true);
+                return m;
+              } catch (Exception e) {
+                throw new RuntimeException(
+                    "Failed to load method fromXml for " + classInfo.getName(), e);
+              }
+            });
   }
 
   /**
@@ -675,176 +717,24 @@ public abstract class EDD {
     if (type == null) {
       throw new SimpleException(startError + xmlReader.lineNumber() + ": Missing <dataset> type");
     }
-
-    if (EDStatic.config.useEddReflection) {
-      // use reflection to find the fromXml method
-      EDDClassInfo eddClassInfo = EDD_CLASS_INFO_MAP.get(type);
-      if (eddClassInfo == null || !eddClassInfo.hasFromXmlMethod()) {
-        throw new RuntimeException(
-            startError + xmlReader.lineNumber() + ": Unexpected <daFtaset> type=" + type + ".");
-      }
-
-      try {
-        return (EDD) eddClassInfo.fromXmlMethod().get().invoke(null, erddap, xmlReader);
-      } catch (Throwable t) {
-        // unwrap InvocationTargetExceptions
-        if (t instanceof InvocationTargetException && t.getCause() != null) {
-          t = t.getCause();
-        }
-        String msg = MustBe.getShortErrorMessage(t);
-        throw new RuntimeException(
-            (msg.startsWith(startStartError) ? "" : startError + xmlReader.lineNumber() + ": ")
-                + msg,
-            t);
-      }
-    } else {
-      // legacy hardcoded approach
-      try {
-        switch (type) {
-          case "EDDGridAggregateExistingDimension" -> {
-            return EDDGridAggregateExistingDimension.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridCopy" -> {
-            return EDDGridCopy.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridFromAudioFiles" -> {
-            return EDDGridFromAudioFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridFromNcFilesUnpacked" -> {
-            return EDDGridFromNcFilesUnpacked.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridFromNcFiles" -> {
-            return EDDGridFromNcFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridFromMergeIRFiles" -> {
-            return EDDGridFromMergeIRFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridLonPM180" -> {
-            return EDDGridLonPM180.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridLon0360" -> {
-            return EDDGridLon0360.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridSideBySide" -> {
-            return EDDGridSideBySide.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridFromDap" -> {
-            return EDDGridFromDap.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridFromEDDTable" -> {
-            return EDDGridFromEDDTable.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridFromErddap" -> {
-            return EDDGridFromErddap.fromXml(erddap, xmlReader);
-          }
-          case "EDDGridFromEtopo" -> {
-            return EDDGridFromEtopo.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableAggregateRows" -> {
-            return EDDTableAggregateRows.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableCopy" -> {
-            return EDDTableCopy.fromXml(erddap, xmlReader);
-          }
-          // if (type.equals("EDDTableCopyPost"))        return EDDTableCopyPost.fromXml(erddap,
-          // xmlReader); //inactive
-          case "EDDTableFromAsciiServiceNOS" -> {
-            return EDDTableFromAsciiServiceNOS.fromXml(erddap, xmlReader);
-          }
-          // if (type.equals("EDDTableFromBMDE"))        return EDDTableFromBMDE.fromXml(erddap,
-          // xmlReader); //inactive
-          case "EDDTableFromCassandra" -> {
-            return EDDTableFromCassandra.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromDapSequence" -> {
-            return EDDTableFromDapSequence.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromDatabase" -> {
-            return EDDTableFromDatabase.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromEDDGrid" -> {
-            return EDDTableFromEDDGrid.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromErddap" -> {
-            return EDDTableFromErddap.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromFileNames" -> {
-            return EDDTableFromFileNames.fromXml(erddap, xmlReader);
-          }
-          // if (type.equals("EDDTableFromMWFS"))        return EDDTableFromMWFS.fromXml(erddap,
-          // xmlReader); //inactive as of 2009-01-14
-          case "EDDTableFromAsciiFiles" -> {
-            return EDDTableFromAsciiFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromAudioFiles" -> {
-            return EDDTableFromAudioFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromAwsXmlFiles" -> {
-            return EDDTableFromAwsXmlFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromColumnarAsciiFiles" -> {
-            return EDDTableFromColumnarAsciiFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromHttpGet" -> {
-            return EDDTableFromHttpGet.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromInvalidCRAFiles" -> {
-            return EDDTableFromInvalidCRAFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromJsonlCSVFiles" -> {
-            return EDDTableFromJsonlCSVFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromParquetFiles" -> {
-            return EDDTableFromParquetFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromHyraxFiles" -> {
-            return EDDTableFromHyraxFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromMultidimNcFiles" -> {
-            return EDDTableFromMultidimNcFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromNcFiles" -> {
-            return EDDTableFromNcFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromNcCFFiles" -> {
-            return EDDTableFromNcCFFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromNccsvFiles" -> {
-            return EDDTableFromNccsvFiles.fromXml(erddap, xmlReader);
-          }
-          // if (type.equals("EDDTableFromNOS"))         return EDDTableFromNOS.fromXml(erddap,
-          // xmlReader); //inactive 2010-09-08
-          // if (type.equals("EDDTableFromNWISDV"))      return EDDTableFromNWISDV.fromXml(erddap,
-          // xmlReader); //inactive 2011-12-16
-          case "EDDTableFromOBIS" -> {
-            return EDDTableFromOBIS.fromXml(erddap, xmlReader);
-          }
-          // if (type.equals("EDDTableFromPostDatabase"))return
-          // EDDTableFromPostDatabase.fromXml(erddap,
-          // xmlReader);
-          // if (type.equals("EDDTableFromPostNcFiles")) return
-          // EDDTableFromPostNcFiles.fromXml(erddap,
-          // xmlReader);
-          case "EDDTableFromSOS" -> {
-            return EDDTableFromSOS.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromThreddsFiles" -> {
-            return EDDTableFromThreddsFiles.fromXml(erddap, xmlReader);
-          }
-          case "EDDTableFromWFSFiles" -> {
-            return EDDTableFromWFSFiles.fromXml(erddap, xmlReader);
-          }
-        }
-
-      } catch (Throwable t) {
-        String msg = MustBe.getShortErrorMessage(t);
-        throw new RuntimeException(
-            (msg.startsWith(startStartError) ? "" : startError + xmlReader.lineNumber() + ": ")
-                + msg,
-            t);
-      }
+    // use reflection to find the fromXml method
+    EDDClassInfo eddClassInfo = EDD_CLASS_INFO_MAP.get(type);
+    if (eddClassInfo == null || !eddClassInfo.hasFromXmlMethod()) {
       throw new RuntimeException(
-          startError + xmlReader.lineNumber() + ": Unexpected <dataset> type=" + type + ".");
+          startError + xmlReader.lineNumber() + ": Unexpected <daFtaset> type=" + type + ".");
+    }
+
+    try {
+      return (EDD) eddClassInfo.fromXmlMethod().get().invoke(null, erddap, xmlReader);
+    } catch (Throwable t) {
+      // unwrap InvocationTargetExceptions
+      if (t instanceof InvocationTargetException && t.getCause() != null) {
+        t = t.getCause();
+      }
+      String msg = MustBe.getShortErrorMessage(t);
+      throw new RuntimeException(
+          (msg.startsWith(startStartError) ? "" : startError + xmlReader.lineNumber() + ": ") + msg,
+          t);
     }
   }
 
@@ -2469,70 +2359,59 @@ public abstract class EDD {
 
     if (accessibleViaISO19115 == null) {
 
-      if (EDStatic.config.iso19115Active) {
+      // create the ISO19115 file
+      // (The constructor calls this, so no need to be careful about concurrency.)
+      accessibleViaISO19115 = String2.canonical("");
+      String tmp = ".tmp";
+      File2.makeDirectory(datasetDir());
+      String tName = datasetDir() + datasetID + iso19115Suffix + ".xml";
+      File2.delete(tName); // delete any existing file
+      try {
+        // is a pre-made, external file available?
+        if (iso19115File == null) {
+          // No.  Write iso19115 to temp file
+          StringWriter writer = new StringWriter(65536); // most are ~40KB
+          writeISO19115(0, writer);
+          accessibleViaISO19115 =
+              String2.canonical(File2.writeToFileUtf8(tName + tmp, writer.toString()));
 
-        // create the ISO19115 file
-        // (The constructor calls this, so no need to be careful about concurrency.)
-        accessibleViaISO19115 = String2.canonical("");
-        String tmp = ".tmp";
-        File2.makeDirectory(datasetDir());
-        String tName = datasetDir() + datasetID + iso19115Suffix + ".xml";
-        File2.delete(tName); // delete any existing file
-        try {
-          // is a pre-made, external file available?
-          if (iso19115File == null) {
-            // No.  Write iso19115 to temp file
-            StringWriter writer = new StringWriter(65536); // most are ~40KB
-            writeISO19115(0, writer);
-            accessibleViaISO19115 =
-                String2.canonical(File2.writeToFileUtf8(tName + tmp, writer.toString()));
+          // then swap into place to replace old version quickly
+          if (accessibleViaISO19115.length() == 0) File2.rename(tName + tmp, tName);
+          else File2.delete(tName + tmp);
 
-            // then swap into place to replace old version quickly
-            if (accessibleViaISO19115.length() == 0) File2.rename(tName + tmp, tName);
-            else File2.delete(tName + tmp);
-
-          } else if (iso19115File.length() > 0) {
-            if (String2.isUrl(iso19115File)) {
-              // download the file
-              // It is unfortunate that it is re-downloaded each time dataset is reloaded.
-              SSR.downloadFile(iso19115File, tName, false); // throws Exception
-              iso19115File = tName;
-            } else if (File2.isFile(iso19115File)) {
-              // copy the file to datasetDir
-              File2.copy(iso19115File, tName);
-            } else {
-              // file doesn't exist
-              throw new SimpleException(
-                  EDStatic.messages.get(Message.RESOURCE_NOT_FOUND, 0)
-                      + "the <iso19115File> specified in datasets.xml.");
-            }
-
+        } else if (iso19115File.length() > 0) {
+          if (String2.isUrl(iso19115File)) {
+            // download the file
+            // It is unfortunate that it is re-downloaded each time dataset is reloaded.
+            SSR.downloadFile(iso19115File, tName, false); // throws Exception
+            iso19115File = tName;
+          } else if (File2.isFile(iso19115File)) {
+            // copy the file to datasetDir
+            File2.copy(iso19115File, tName);
           } else {
-            accessibleViaISO19115 =
-                MessageFormat.format(EDStatic.messages.get(Message.NO_XXX, 0), "ISO 19115-2/19139");
+            // file doesn't exist
+            throw new SimpleException(
+                EDStatic.messages.get(Message.RESOURCE_NOT_FOUND, 0)
+                    + "the <iso19115File> specified in datasets.xml.");
           }
 
-        } catch (Throwable t) {
-          String2.log(
-              MessageFormat.format(
-                  EDStatic.messages.get(Message.NO_XXX_BECAUSE_2, 0),
-                  "ISO 19115-2/19139",
-                  (t instanceof SimpleException
-                      ? MustBe.getShortErrorMessage(t)
-                      : MustBe.throwableToString(t))));
-          if (accessibleViaISO19115.length() == 0)
-            accessibleViaISO19115 = String2.canonical(MustBe.getShortErrorMessage(t));
-          File2.delete(tName + tmp);
-          File2.delete(tName);
+        } else {
+          accessibleViaISO19115 =
+              MessageFormat.format(EDStatic.messages.get(Message.NO_XXX, 0), "ISO 19115-2/19139");
         }
-      } else {
-        accessibleViaISO19115 =
-            String2.canonical(
-                MessageFormat.format(
-                    EDStatic.messages.get(Message.NO_XXX_BECAUSE_2, 0),
-                    "ISO 19115-2/19139",
-                    MessageFormat.format(
-                        EDStatic.messages.get(Message.NO_XXX_NOT_ACTIVE, 0), "ISO 19115-2/19139")));
+
+      } catch (Throwable t) {
+        String2.log(
+            MessageFormat.format(
+                EDStatic.messages.get(Message.NO_XXX_BECAUSE_2, 0),
+                "ISO 19115-2/19139",
+                (t instanceof SimpleException
+                    ? MustBe.getShortErrorMessage(t)
+                    : MustBe.throwableToString(t))));
+        if (accessibleViaISO19115.length() == 0)
+          accessibleViaISO19115 = String2.canonical(MustBe.getShortErrorMessage(t));
+        File2.delete(tName + tmp);
+        File2.delete(tName);
       }
     }
     return accessibleViaISO19115;
@@ -13773,313 +13652,6 @@ public abstract class EDD {
   }
 
   /**
-   * This creates and writes one InPort XML file. This throws a runtime exception if there is
-   * trouble.
-   */
-  public void writeInPortXmlFile(
-      String fullFileName, String archiveLocation, String archiveOther, String archiveNone) {
-    String error =
-        File2.writeToFileUtf8(
-            fullFileName, getInPortXmlString(archiveLocation, archiveOther, archiveNone));
-    if (error.length() > 0) throw new RuntimeException(error);
-  }
-
-  /** Generate InPortXmlFiles for Coastwatch ERDDAP. */
-  public static void generateInPortXmlFilesForCoastwatchErddap() throws Throwable {
-
-    String2.log("*** generateInPortXmlFilesForCoastwatchErddap");
-    String dir = "/data/InPort/coastwatchErddap/";
-    File2.deleteAllFiles(dir);
-    StringBuilder errorSB = new StringBuilder();
-    int nSkip = 0, nSuccess = 0, nFailure = 0;
-    long eTime = System.currentTimeMillis();
-
-    // get a list of datasets from addDatasets on coastwatch Erddap
-    List<String> lines =
-        SSR.getUrlResponseArrayList(
-            "https://coastwatch.pfeg.noaa.gov/erddap/tabledap/allDatasets.csv0?datasetID,dataStructure");
-    int nLines = lines.size();
-
-    // make HashSet with datasetIDs
-    HashSet<String> hashset = new HashSet<>();
-    for (String s : lines) hashset.add(String2.split(s, ',')[0]);
-
-    // consider making InPort Xml for these datasets
-    for (int line = 0; line < nLines; line++) {
-      if (nSuccess >= 2) break;
-      String tDatasetID = "?";
-      try {
-
-        String parts[] = String2.split(lines.get(line), ',');
-        tDatasetID = parts[0];
-        if (hashset.contains(tDatasetID + "_LonPM180")) {
-          String2.log("skip " + tDatasetID + " because there's a _LonPM180 version of it.");
-          nSkip++;
-          continue;
-        }
-        if (tDatasetID.startsWith("erdPP")
-            || // seawifs derived
-            tDatasetID.startsWith("erdMH1")
-            || // seawifs...
-            tDatasetID.startsWith("erdSA")
-            || tDatasetID.startsWith("erdSG")
-            || tDatasetID.startsWith("erdSH")
-            || tDatasetID.startsWith("erdSW")
-            || tDatasetID.startsWith("erdVH")
-            || // viirs
-            tDatasetID.startsWith("gsfc")
-            || tDatasetID.startsWith("jpl")
-            || tDatasetID.startsWith("erdlasFn")
-            || tDatasetID.startsWith("hycom")
-            || tDatasetID.startsWith("nrl")
-            || // but do they actaully archive it???
-            tDatasetID.startsWith("aadc")
-            || // obis
-            tDatasetID.startsWith("usgs")
-            || // Coastal Relief Model
-            tDatasetID.startsWith("erdCinp")
-            || // National Park Service
-            tDatasetID.startsWith("aviso")
-            || tDatasetID.startsWith("erdTA")
-            || // aviso
-            tDatasetID.startsWith("esrl")
-            || tDatasetID.startsWith("gfdl")
-            || tDatasetID.startsWith("nodc")
-            || tDatasetID.startsWith("pmelTao")
-            || // ???
-            tDatasetID.startsWith("scripps")
-            || // gliders
-            tDatasetID.startsWith("ucsd")
-            || // HFRadar ???
-            tDatasetID.startsWith("UMD / SODA")
-            || // ???
-            tDatasetID.startsWith("gtopp")
-            || // ???
-            tDatasetID.startsWith("NWIOOS")
-            || tDatasetID.startsWith("ncddc")
-            || tDatasetID.startsWith("ncdc")
-            || tDatasetID.startsWith("ncep")
-            || tDatasetID.startsWith("erdCAMarCat")
-            || // Jan Mason???
-            tDatasetID.startsWith("erdHadISST")
-            || // Roy???
-            tDatasetID.startsWith("erdCalCOFI")
-            || // done in La Jolla
-            tDatasetID.startsWith("siocalcofi")
-            || tDatasetID.startsWith("earthCube")
-            || // was a test dataset
-            tDatasetID.startsWith("erdFedRockfish")
-            || // ???
-            tDatasetID.startsWith("erdPrd")
-            || // ???
-            tDatasetID.startsWith("FRDCPS")
-            || // ???
-            tDatasetID.startsWith("fedCalLandings")
-            || // ???
-            tDatasetID.startsWith("LiquidR")
-            || // ???
-            tDatasetID.startsWith("osu")
-            || // ???
-            tDatasetID.startsWith("PRBO")
-            || // Farallon Island Seabird data ???
-            tDatasetID.startsWith("rt")) { // Sacramento River ???
-          String2.log("skip " + tDatasetID + " because datasetID known to be not relevant.");
-          nSkip++;
-          continue;
-        }
-
-        String gridTable = parts[1]; // grid or table
-        String fileName = "ErddapToInPort_" + tDatasetID + ".xml";
-        EDD edd =
-            oneFromXmlFragment(
-                null,
-                "<dataset type=\"EDD"
-                    + String2.toTitleCase(gridTable)
-                    + "FromErddap\" datasetID=\""
-                    + tDatasetID
-                    + "\" active=\"true\">\n"
-                    + "    <sourceUrl>https://coastwatch.pfeg.noaa.gov/erddap/"
-                    + gridTable
-                    + "dap/"
-                    + tDatasetID
-                    + "</sourceUrl>\n"
-                    + "</dataset>\n");
-        Attributes gatts = edd.combinedGlobalAttributes().toAttributes(EDMessages.DEFAULT_LANGUAGE);
-        String tCreatorEmail = gatts.getString("creator_email");
-        String tInstitution = gatts.getString("institution");
-        String tTitle = gatts.getString("title");
-        if (tCreatorEmail == null) tCreatorEmail = "";
-        if (tInstitution == null) tInstitution = "";
-        if (tTitle == null) tTitle = "";
-
-        // ! Only include datasets for which ERD Data is the creator.
-
-        // default archive info (e.g., for Dave's datasets)
-        String archiveLocation = "", archiveOther = "", archiveNone = "";
-        if (tDatasetID.startsWith("erdPP")
-            || // seawifs derived
-            tDatasetID.startsWith("erdMH1")
-            || // seawifs...
-            tDatasetID.startsWith("erdSA")
-            || tDatasetID.startsWith("erdSG")
-            || tDatasetID.startsWith("erdSH")
-            || tDatasetID.startsWith("erdSW")
-            || tDatasetID.startsWith("erdVH")
-            || // viirs
-            tDatasetID.startsWith("gsfc")
-            || tDatasetID.startsWith("jpl")
-            || tInstitution.indexOf("GSFC") >= 0
-            || tInstitution.indexOf("JPL") >= 0
-            || tInstitution.indexOf("NASA") >= 0
-            || tInstitution.indexOf("OBPG") >= 0) {
-          archiveLocation = "Other";
-          archiveOther = "NASA";
-
-        } else if (tDatasetID.startsWith("erdlasFn")
-            || tDatasetID.startsWith("hycom")
-            || tDatasetID.startsWith("nrl")
-            || // but do they actaully archive it???
-            tInstitution.indexOf("FNMOC") >= 0
-            || tInstitution.indexOf("Naval Oceanographic") >= 0
-            || tInstitution.indexOf("Naval Research") >= 0) {
-          archiveLocation = "Other";
-          archiveOther = "US Department of Defense"; // ???
-
-        } else if (tDatasetID.startsWith("aadc")
-            || // obis
-            tDatasetID.startsWith("usgs")) { // Coastal Relief Model
-          archiveLocation = "Other";
-          archiveOther = "USGS"; // ???
-
-        } else if (tDatasetID.startsWith("erdCinp")) { // National Park Service
-          archiveLocation = "Other";
-          archiveOther = "US Department of Interior"; // ???
-
-        } else if (tDatasetID.startsWith("aviso") || tDatasetID.startsWith("erdTA")) { // aviso
-          archiveLocation = "World Data Center";
-          archiveOther = "AVISO"; // ???
-
-        } else if (tDatasetID.startsWith("esrl") || tInstitution.indexOf("NGDC") >= 0) {
-          archiveLocation = "NCEI-CO"; // NGDC
-
-        } else if (tDatasetID.startsWith("gfdl")
-            || tDatasetID.startsWith("nodc")
-            || tDatasetID.startsWith("pmelTao")
-            || // ???
-            tDatasetID.startsWith("scripps")
-            || // gliders
-            tTitle.startsWith("Currents, HFRadar,")
-            || // ???
-            tDatasetID.startsWith("ucsd")
-            || // HFRadar ???
-            tDatasetID.startsWith("UMD / SODA")
-            || // ???
-            tDatasetID.startsWith("gtopp")
-            || // ???
-            tInstitution.indexOf("CeNCOOS") >= 0
-            || // IOOS works to archive regional data
-            tInstitution.indexOf("GoMOOS") >= 0
-            || tInstitution.indexOf("NERACOOS") >= 0
-            || tDatasetID.startsWith("NWIOOS")
-            || tInstitution.indexOf("AOML") >= 0
-            || tInstitution.indexOf("FSU") >= 0
-            || // NOAA ship
-            tInstitution.indexOf("NDBC") >= 0
-            || tInstitution.indexOf("NODC") >= 0
-            || tInstitution.indexOf("NOS") >= 0) {
-          archiveLocation = "NCEI-MD"; // NODC
-
-        } else if (tDatasetID.startsWith("ncddc")) {
-          archiveLocation = "NCEI-MS"; // NCDDC
-
-        } else if (tDatasetID.startsWith("ncdc")
-            || tDatasetID.startsWith("ncep")
-            || tInstitution.indexOf("NCDC") >= 0
-            || tInstitution.indexOf("NCEP") >= 0) {
-          archiveLocation = "NCEI-NC"; // NCDC
-
-          // skip local datasets that others will enter into InPort
-        } else if (tDatasetID.startsWith("erdCAMarCat")
-            || // Jan Mason???
-            tDatasetID.startsWith("erdHadISST")
-            || // Roy???
-            tDatasetID.startsWith("erdCalCOFI")
-            || // done in La Jolla
-            tDatasetID.startsWith("siocalcofi")
-            || tDatasetID.startsWith("earthCube")
-            || // was a test dataset
-            tDatasetID.startsWith("erdFedRockfish")
-            || // ???
-            tDatasetID.startsWith("erdPrd")
-            || // ???
-            tDatasetID.startsWith("FRDCPS")
-            || // ???
-            tDatasetID.startsWith("fedCalLandings")
-            || // ???
-            tDatasetID.startsWith("LiquidR")
-            || // ???
-            tDatasetID.startsWith("osu")
-            || // ???
-            tDatasetID.startsWith("PRBO")
-            || // Farallon Island Seabird data ???
-            tDatasetID.startsWith("rt")) { // Sacramento River ???
-          archiveLocation = "To Be Determined";
-          archiveNone = "We will find out if an archive is interested in this dataset.";
-
-        } else {
-          // default archive info (e.g., for Dave's datasets)
-          // These are the ones we'll actually submit to InPort.
-          archiveLocation = "No Archiving Intended";
-          archiveNone =
-              "This data is derived from data in an archive. "
-                  + "The archives only want to archive the source data.";
-        }
-
-        if (archiveLocation.equals("No Archiving Intended")
-            && tCreatorEmail.equals("erd.data@noaa.gov")) {
-          edd.writeInPortXmlFile(dir + fileName, archiveLocation, archiveOther, archiveNone);
-          nSuccess++;
-        } else {
-          nSkip++;
-          String2.log(
-              "skip "
-                  + tDatasetID
-                  + " because creator not erd.data@noaa.gov .\n"
-                  + archiveLocation
-                  + ", "
-                  + archiveOther
-                  + ", "
-                  + archiveNone
-                  + "\n");
-        }
-
-      } catch (Throwable t) {
-        nFailure++;
-        errorSB.append(
-            "ERROR while creating InPort.xml file for "
-                + tDatasetID
-                + "\n"
-                + MustBe.throwableToString(t)
-                + "\n");
-      }
-    }
-
-    // all done
-    String2.log("\n******\n");
-    String2.log(errorSB.toString());
-    String2.log(
-        "generateInPortXmlFilesForCoastwatchErddap() finished.\n"
-            + "  nSkip="
-            + nSkip
-            + " nSuccess="
-            + nSuccess
-            + " nFailure="
-            + nFailure
-            + " time="
-            + Calendar2.elapsedTimeString(System.currentTimeMillis() - eTime));
-  }
-
-  /**
    * This sets verbose=on and reallyVerbose=on for this class and related clases, for tests.
    *
    * @throws Throwable if trouble
@@ -14697,4 +14269,6 @@ public abstract class EDD {
             + tnThreads);
     return tnThreads;
   }
+
+  public abstract boolean isProcessingSubset();
 }

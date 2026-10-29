@@ -15,13 +15,7 @@ import gov.noaa.pfel.erddap.*;
 import gov.noaa.pfel.erddap.dataset.*;
 import gov.noaa.pfel.erddap.util.*;
 import gov.noaa.pfel.erddap.variable.*;
-import org.apache.commons.logging.impl.*;
 import org.json.JSONObject;
-import ucar.ma2.*;
-import ucar.nc2.*;
-// import ucar.nc2.dods.*;
-import ucar.nc2.dataset.*;
-import ucar.nc2.util.*;
 
 /**
  * This is a very important class -- main() calls all of the unit tests relevant to CWBrowser and
@@ -49,8 +43,6 @@ public class TestAll {
     String2.setupCommonsLogging(-1);
 
     // set log file to <bigParentDir>/logs/TestAll.out
-    EDStatic.config.quickRestart =
-        false; // also, this forces EDStatic instantiation when running TestAll
     String2.setupLog(
         true,
         false, // output to system.out and a file:
@@ -386,13 +378,13 @@ public class TestAll {
     String outName =
         "/data/s3/awsS3NoaaGoes17partial.jsonlCSV";
         //"/data/s3/awsS3NoaaGoes16.jsonlCSV";
-        //"/data/s3/awsS3NasanexNexDcp30rlilpl.jsonlCSV";
-        //"/data/s3/awsS3NasanexNexDcp30Conus.jsonlCSV";
+        //"/data/s3/awsS3nasa-nexNexDcp30rlilpl.jsonlCSV";
+        //"/data/s3/awsS3nasa-nexNexDcp30Conus.jsonlCSV";
     FileVisitorDNLS.oneStep(    //throws IOException if "Too many open files"
         "https://noaa-goes17.s3.us-east-1.amazonaws.com/", //ABI-L1b-RadC/2018/338/",
         //"https://noaa-goes16.s3.us-east-1.amazonaws.com/",
-        //"https://nasanex.s3.us-west-2.amazonaws.com/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/",
-        //"https://nasanex.s3.us-west-2.amazonaws.com/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/",
+        //"https://nasa-nex.s3.us-west-2.amazonaws.com/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/",
+        //"https://nasa-nex.s3.us-west-2.amazonaws.com/NEX-DCP30/BCSD/rcp26/mon/atmos/tasmin/r1i1p1/v1.0/CONUS/",
         ".*\\.nc", true, ".*", true).writeJsonlCSV(outName); //dirsToo=false
     String2.log(File2.directReadFrom88591File(outName));
     String2.log("The Results are in " + outName + "\n" +
@@ -864,15 +856,15 @@ public class TestAll {
     CharArray chara;
     CompoundColorMap ccm;
     CompoundColorMapLayerChild ccmlc;
-    dods.dap.DConnect dConnect;
-    dods.dap.DFloat64 dFloat64;
-    dods.dap.DInt16 dInt16;
-    dods.dap.DString dString;
-    dods.dap.parser.DASParser dasParser;
-    dods.dap.parser.DDSParser ddsParser;
+    opendap.dap.DConnect2 dConnect;
+    opendap.dap.DFloat64 dFloat64;
+    opendap.dap.DInt16 dInt16;
+    opendap.dap.DString dString;
+    opendap.dap.parsers.Dap2Parser dasParser;
+    opendap.dap.parsers.Dap2Parser ddsParser;
     DataHelper dh;
     DigirHelper dh2;
-    dods.dap.DSequence dseq;
+    opendap.dap.DSequence dseq;
     DoubleArray doublea;
     EDDTableFromAllDatasets etfad;
     File2 f2;
@@ -881,11 +873,9 @@ public class TestAll {
     FileVisitorSubdir fvsd;
     FilledMarkerRenderer fmr;
     FloatArray floata;
-    GenerateThreddsXml gtx;
     GraphDataLayer gdl;
     Grid grid;
     GSHHS gshhs;
-    HashDigest hd;
     Image2 i2;
     IntArray inta;
     JSONObject jo;
@@ -1026,7 +1016,6 @@ public class TestAll {
     EDVTimeStampGridAxis edvtsga;
     EmailThread et;
     Erddap erddap;
-    FindDuplicateTime findDuplicateTime;
     GenerateDatasetsXml gdx;
     GridDataAccessor gda;
     GridDataAllAccessor gdaacc;
@@ -1183,17 +1172,6 @@ public class TestAll {
 
     // Touch.thredds();  //run as needed to tell thredds to cache PISCO datasets?   or usually runs
     // really fast?
-
-    // INACTIVE make ErdJava.zip
-    // for distribution of GridSaveAs, NetCheck, ConvertTable, and GenerateThreddsXml
-    // see /classes/gov/noaa/pfel/coastwatch/pointData/MakeErdJavaZip
-    // MakeErdJavaZip.main(null); //see C:\programs\_tomcat\webapps\cwexperimental\ErdJava.zip
-    // and the smaller version
-    // MakeErdJavaZip.makeConvertTableJar("C:/pmelsvn/WebContent/WEB-INF/lib/"); //only do when
-    // working on LAS stuff
-
-    // INACTIVE because not needed, but works: make EMA.war
-    // MakeEmaWar.main(null);
 
     String2.log(
         """

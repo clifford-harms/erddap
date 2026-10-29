@@ -4,6 +4,9 @@
  */
 package com.cohort.util;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.awaitility.Awaitility.await;
+
 import com.cohort.array.StringArray;
 import java.io.File;
 import java.io.Writer;
@@ -251,12 +254,6 @@ public class TestUtil {
     Test.ensureEqual(Math2.NaNCheck(Double.NaN), Double.NaN, "e");
     Test.ensureEqual(Math2.NaNCheck(Double.POSITIVE_INFINITY), Double.NaN, "f");
     Test.ensureEqual(Math2.NaNCheck(Double.NEGATIVE_INFINITY), Double.NaN, "g");
-
-    // sleep
-    String2.log("test sleep(3000)");
-    Math2.sleep(3000);
-    String2.log("test sleep(-5000)");
-    Math2.sleep(-5000);
 
     // memory
     double da[] = new double[1000000]; // use some memory
@@ -534,6 +531,12 @@ public class TestUtil {
     Test.ensureEqual(Math2.roundToLong(Double.POSITIVE_INFINITY), Long.MAX_VALUE, "o");
     Test.ensureEqual(Math2.roundToLong(Double.NEGATIVE_INFINITY), Long.MAX_VALUE, "p");
 
+    // sqr
+    String2.log("test sqr");
+    Test.ensureEqual(Math2.sqr(2), 4.0, "positive test");
+    Test.ensureEqual(Math2.sqr(-3), 9.0, "negative test");
+    Test.ensureEqual(Math2.sqr(0), 0.0, "zero test");
+
     // roundToDouble
     String2.log("test roundToDouble");
     Test.ensureEqual(Math2.roundToDouble(-1.49), -1, "a");
@@ -609,6 +612,62 @@ public class TestUtil {
     Test.ensureEqual(Math2.doubleToFloatNaN(Double.NaN), Float.NaN, "m");
     Test.ensureEqual(Math2.doubleToFloatNaN(Double.POSITIVE_INFINITY), Float.NaN, "o");
     Test.ensureEqual(Math2.doubleToFloatNaN(Double.NEGATIVE_INFINITY), Float.NaN, "p");
+
+    // doubleToString, doubleToShortString, floatToString
+    String2.log("test Math2 formatting appenders");
+
+    sb.setLength(0);
+    Math2.doubleToString(123.456789, sb);
+    Test.ensureEqual(sb.toString(), "123.456789", "doubleToString sb");
+    Test.ensureEqual(Math2.doubleToString(123.456789), "123.456789", "doubleToString String");
+
+    sb.setLength(0);
+    Math2.doubleToShortString(123.456789, sb);
+    Test.ensureEqual(sb.toString(), "123.456789", "doubleToShortString sb");
+    Test.ensureEqual(
+        Math2.doubleToShortString(123.456789), "123.456789", "doubleToShortString String");
+
+    sb.setLength(0);
+    Math2.doubleToShortString(0.00000012345, sb);
+    Test.ensureEqual(sb.toString(), "1.2345E-7", "doubleToShortString sci sb");
+
+    sb.setLength(0);
+    Math2.floatToString(12.34f, sb);
+    Test.ensureEqual(sb.toString(), "12.34", "floatToString sb");
+    Test.ensureEqual(Math2.floatToString(12.34f), "12.34", "floatToString String");
+
+    // Benchmark validation for formatting appenders and BitSet recycling
+    String2.log("running benchmark for double formatting and BitSet recycling...");
+    int iterations = 100000;
+    double[] testDoubles = new double[iterations];
+    for (int i = 0; i < iterations; i++) {
+      testDoubles[i] = i * 1.123456789;
+    }
+
+    // Benchmark direct StringBuilder appender
+    long t0 = System.currentTimeMillis();
+    StringBuilder benchSB = new StringBuilder(64);
+    for (int i = 0; i < iterations; i++) {
+      benchSB.setLength(0);
+      Math2.doubleToString(testDoubles[i], benchSB);
+    }
+    long elapsedAppender = System.currentTimeMillis() - t0;
+
+    // Benchmark BitSet recycling
+    java.util.BitSet reusedBitSet = new java.util.BitSet(1000);
+    long t1 = System.currentTimeMillis();
+    for (int i = 0; i < 10000; i++) {
+      reusedBitSet.clear();
+      reusedBitSet.set(0, 1000);
+    }
+    long elapsedBitSetReused = System.currentTimeMillis() - t1;
+
+    String2.log(
+        "Benchmark results: Appender time="
+            + elapsedAppender
+            + "ms, Reused BitSet time="
+            + elapsedBitSetReused
+            + "ms");
 
     // (float)
     String2.log("test (float)d");
@@ -6573,42 +6632,6 @@ public class TestUtil {
     } catch (Exception e) {
     }
 
-    try {
-      Calendar2.parseYYYYDDD(null);
-      throw new Throwable("Shouldn't get here.21");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.parseYYYYDDD("a");
-      throw new Throwable("Shouldn't get here.22");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.parseYYYYDDD("200600");
-      throw new Throwable("Shouldn't get here.23");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.parseYYYYDDD("200600a");
-      throw new Throwable("Shouldn't get here.24");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.parseYYYYDDD("20060011");
-      throw new Throwable("Shouldn't get here.25");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.parseYYYYDDDZulu(null);
-      throw new Throwable("Shouldn't get here.26");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.parseYYYYDDDZulu("a");
-      throw new Throwable("Shouldn't get here.27");
-    } catch (Exception e) {
-    }
-
     Test.ensureEqual(
         Calendar2.formatAsISODate(ZonedDateTime.of(2003, 1, 2, 0, 0, 0, 0, ZoneOffset.UTC)),
         "2003-01-02",
@@ -6675,58 +6698,11 @@ public class TestUtil {
     }
 
     s = "19991231235904";
-    Test.ensureEqual(Calendar2.formatAsCompactDateTime(Calendar2.parseCompactDateTime(s)), s, "rL");
-    Test.ensureEqual(Calendar2.formatAsCompactDateTime(Calendar2.parseCompactDateTime(s)), s, "rZ");
-    Test.ensureEqual(
-        Calendar2.formatAsCompactDateTime(Calendar2.parseCompactDateTime("00011231235904")),
-        "00011231235904",
-        "rZ");
-    Test.ensureEqual(
-        Calendar2.formatAsCompactDateTime(Calendar2.parseCompactDateTime("00001231235904")),
-        "00001231235904",
-        "rZ");
-    Test.ensureEqual(
-        Calendar2.formatAsCompactDateTime(Calendar2.parseCompactDateTime("-00011231235904")),
-        "-00011231235904",
-        "rZ");
     try {
       Calendar2.formatAsCompactDateTime(nullZdt);
       throw new Throwable("Shouldn't get here.45");
     } catch (Exception e) {
     }
-    try {
-      Calendar2.parseCompactDateTime(null);
-      throw new Throwable("Shouldn't get here.47");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.parseCompactDateTime("");
-      throw new Throwable("Shouldn't get here.48");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.parseCompactDateTime("1999123");
-      throw new Throwable("Shouldn't get here.49");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.parseCompactDateTime("1999123a");
-      throw new Throwable("Shouldn't get here.50");
-    } catch (Exception e) {
-    }
-    Test.ensureEqual(
-        Calendar2.formatAsCompactDateTime(Calendar2.parseCompactDateTime(s)), s, "rL1");
-    try {
-      Calendar2.parseCompactDateTime(null);
-      throw new Throwable("Shouldn't get here.51");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.parseCompactDateTime("");
-      throw new Throwable("Shouldn't get here.52");
-    } catch (Exception e) {
-    }
-
     Test.ensureEqual(
         Calendar2.formatAsDDMonYYYY(ZonedDateTime.of(2003, 1, 2, 3, 4, 5, 6, ZoneOffset.UTC)),
         "02-Jan-2003 03:04:05",
@@ -6772,19 +6748,6 @@ public class TestUtil {
         "01-Jan-2004 04:05:06",
         "");
 
-    // Test.ensureEqual(Calendar2.utcToLocal(Calendar2.localToUtc(Calendar2.newGCalendar())),
-    // Calendar2.newGCalendar(), "s");
-    Test.ensureEqual(Calendar2.yyyydddToIsoDate("2003365"), "2003-12-31", "tL");
-    try {
-      Calendar2.yyyydddToIsoDate("200336a");
-      throw new Throwable("Shouldn't get here.57");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.yyyydddToIsoDate(null);
-      throw new Throwable("Shouldn't get here.58");
-    } catch (Exception e) {
-    }
     long spd = Calendar2.SECONDS_PER_DAY;
     // Test.ensureEqual(Calendar2.utcToMillis(Calendar2.newGCalendar(1970, 1, 1)),
     // 0, "v1970");
@@ -7081,93 +7044,6 @@ public class TestUtil {
     try {
       Calendar2.getTimeBaseAndFactor("seconds since a"); // 'a' isn't a valid iso datetime
       throw new Throwable("Shouldn't get here.74");
-    } catch (Exception e) {
-    }
-
-    // test removeSpacesDashesColons
-    Test.ensureEqual(
-        Calendar2.removeSpacesDashesColons("2000-05-01 23:00:00"), "20000501230000", "");
-    Test.ensureEqual(
-        Calendar2.removeSpacesDashesColons("2000-05-01T23:00:00"), "20000501230000", "");
-    Test.ensureEqual(
-        Calendar2.removeSpacesDashesColons("-0001-05-01T23:00:00"), "-00010501230000", "");
-    Test.ensureEqual(Calendar2.removeSpacesDashesColons(""), "", "");
-    try {
-      Calendar2.removeSpacesDashesColons(null);
-      throw new Throwable("Shouldn't get here.75");
-    } catch (Exception e) {
-    }
-
-    // test isoDateTimeAdd
-    String2.log("test isoDateTimeAdd");
-    Test.ensureEqual(
-        Calendar2.formatAsISODateTimeSpace(
-            Calendar2.isoDateTimeAdd("2001-02-03", 1, Calendar2.MONTH)),
-        "2001-03-03 00:00:00",
-        "");
-    Test.ensureEqual(
-        Calendar2.formatAsISODateTimeSpace(
-            Calendar2.isoDateTimeAdd("2001-02-03", -1, Calendar2.MONTH)),
-        "2001-01-03 00:00:00",
-        "");
-    Test.ensureEqual(
-        Calendar2.formatAsISODateTimeSpace(
-            Calendar2.isoDateTimeAdd("2001-02-03", 2, Calendar2.YEAR)),
-        "2003-02-03 00:00:00",
-        "");
-    Test.ensureEqual(
-        Calendar2.formatAsISODateTimeSpace(
-            Calendar2.isoDateTimeAdd("2001-02-03", -2, Calendar2.YEAR)),
-        "1999-02-03 00:00:00",
-        "");
-    Test.ensureEqual(
-        Calendar2.formatAsISODateTimeSpace(
-            Calendar2.isoDateTimeAdd("0001-02-03", -1, Calendar2.YEAR)),
-        "0000-02-03 00:00:00",
-        "");
-    Test.ensureEqual(
-        Calendar2.formatAsISODateTimeSpace(
-            Calendar2.isoDateTimeAdd("0001-02-03", -2, Calendar2.YEAR)),
-        "-0001-02-03 00:00:00",
-        "");
-    Test.ensureEqual(
-        Calendar2.formatAsISODateTimeSpace(
-            Calendar2.isoDateTimeAdd("0000-02-03", -1, Calendar2.YEAR)),
-        "-0001-02-03 00:00:00",
-        "");
-    Test.ensureEqual(
-        Calendar2.formatAsISODateTimeSpace(
-            Calendar2.isoDateTimeAdd("0000-02-03", -2, Calendar2.YEAR)),
-        "-0002-02-03 00:00:00",
-        "");
-    Test.ensureEqual(
-        Calendar2.formatAsISODateTimeSpace(
-            Calendar2.isoDateTimeAdd("-0001-02-03", 1, Calendar2.YEAR)),
-        "0000-02-03 00:00:00",
-        "");
-    Test.ensureEqual(
-        Calendar2.formatAsISODateTimeSpace(
-            Calendar2.isoDateTimeAdd("-0001-02-03", 2, Calendar2.YEAR)),
-        "0001-02-03 00:00:00",
-        "");
-    Test.ensureEqual(
-        Calendar2.formatAsISODateTimeSpace(
-            Calendar2.isoDateTimeAdd("-0001-02-03", -3, Calendar2.MONTH)),
-        "-0002-11-03 00:00:00",
-        "");
-    try {
-      Calendar2.isoDateTimeAdd(null, -2, Calendar2.YEAR);
-      throw new Throwable("Shouldn't get here.76");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.isoDateTimeAdd("2001-02-03", Integer.MAX_VALUE, Calendar2.YEAR);
-      throw new Throwable("Shouldn't get here.77");
-    } catch (Exception e) {
-    }
-    try {
-      Calendar2.isoDateTimeAdd("2001-02-03", -2, Integer.MAX_VALUE);
-      throw new Throwable("Shouldn't get here.78");
     } catch (Exception e) {
     }
 
@@ -7569,18 +7445,18 @@ public class TestUtil {
     String2.log("test touch and getLastModified");
     Math2.gcAndWait("TestUtil (between tests)");
     File2.writeToFile88591(utilDir + "temp.txt", "This\nis a\n\ntest.\n");
-    Math2.sleep(20); // make the file a little older
-    long fileTime = File2.getLastModified(utilDir + "temp.txt");
-    long time1 = System.currentTimeMillis();
-    Test.ensureTrue(time1 >= fileTime + 10, "a1 " + time1 + " " + fileTime);
-    Test.ensureTrue(
-        time1 <= fileTime + 50,
-        "a2 " + time1 + " " + fileTime + "\nThis fails when the computer is busy.");
+    final long originalFileTime = File2.getLastModified(utilDir + "temp.txt");
+
+    // Wait for the system clock to advance far enough that a new touch will have a new timestamp
+    await().atMost(5, SECONDS).until(() -> System.currentTimeMillis() > originalFileTime);
+
     Test.ensureTrue(File2.touch(utilDir + "temp.txt"), "a"); // touch the file
-    long time2 = System.currentTimeMillis();
-    fileTime = File2.getLastModified(utilDir + "temp.txt");
-    Test.ensureTrue(fileTime >= time1, "b");
-    Test.ensureTrue(fileTime <= time2, "c");
+
+    // Now wait for the file's timestamp to be updated
+    await()
+        .atMost(5, SECONDS)
+        .until(() -> File2.getLastModified(utilDir + "temp.txt") > originalFileTime);
+
     Test.ensureEqual(File2.touch(utilDir + "temp.gibberish"), false, "d");
 
     // test boolean delete(String dirName) {

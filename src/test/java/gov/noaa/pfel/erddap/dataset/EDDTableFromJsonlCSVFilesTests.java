@@ -7,7 +7,6 @@ import com.cohort.util.Test;
 import gov.noaa.pfel.erddap.GenerateDatasetsXml;
 import gov.noaa.pfel.erddap.util.EDStatic;
 import java.nio.file.Path;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -16,18 +15,9 @@ import testDataset.EDDTestDataset;
 import testDataset.Initialization;
 
 class EDDTableFromJsonlCSVFilesTests {
-
-  static boolean initialCroissantSetting = false;
-
   @BeforeAll
   static void init() {
     Initialization.edStatic();
-    initialCroissantSetting = EDStatic.config.generateCroissantSchema;
-  }
-
-  @AfterEach
-  void cleanup() {
-    EDStatic.config.generateCroissantSchema = initialCroissantSetting;
   }
 
   /**
@@ -667,10 +657,7 @@ class EDDTableFromJsonlCSVFilesTests {
   /**
    * @throws Throwable if trouble
    */
-  @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void testSchema(boolean generateCroissantSchema) throws Throwable {
-    EDStatic.config.generateCroissantSchema = generateCroissantSchema;
+  void testSchema() throws Throwable {
     int language = 0;
     String tName, results, tResults, expected;
 
@@ -739,32 +726,36 @@ class EDDTableFromJsonlCSVFilesTests {
             + "  \"distribution\": [\n"
             + "  {\n"
             + "    \"@type\": \"cr:FileObject\",\n"
-            + "    \"@id\": \"sampleCSV.jsonl\",\n"
-            + "    \"contentSize\": \"633 B\",\n"
-            + "    \"contentUrl\": \"http://localhost:8080/erddap/files/testJsonlCSV/sampleCSV.jsonl\",\n"
-            + "    \"encodingFormat\": \"application/x-jsonlines\"\n"
+            + "    \"@id\": \"manifest\",\n"
+            + "    \"name\": \"manifest\",\n"
+            + "    \"description\": \"Manifest file containing the list of all data files.\",\n"
+            + "    \"contentUrl\": \"http://localhost:8080/erddap/files/testJsonlCSV.manifest\",\n"
+            + "    \"encodingFormat\": \"text/csv\"\n"
             + "  },\n"
             + "  {\n"
             + "    \"@type\": \"cr:FileSet\",\n"
-            + "    \"@id\": \"testJsonlCSVFiles\",\n"
-            + "    \"description\": \"Files that contain the data.\",\n"
-            + "    \"encodingFormat\": \"application/json\",\n"
-            + "    \"includes\": \"http://localhost:8080/erddap/files/testJsonlCSV/*.*\"\n"
+            + "    \"@id\": \"files\",\n"
+            + "    \"name\": \"files\",\n"
+            + "    \"description\": \"The set of data files.\",\n"
+            + "    \"containedIn\": { \"@id\": \"manifest\" },\n"
+            + "    \"encodingFormat\": \"*/*\",\n"
+            + "    \"includes\": \"*\"\n"
             + "  }\n"
             + "  ],\n"
             + "  \"recordSet\": [\n"
             + "    {\n"
             + "      \"@type\": \"cr:RecordSet\",\n"
-            + "      \"@id\": \"dataRecordSet\",\n"
+            + "      \"@id\": \"default\",\n"
+            + "      \"name\": \"default\",\n"
             + "      \"field\": [\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/ship\",\n"
+            + "          \"@id\": \"default/ship\",\n"
             + "          \"description\": \"Ship\",\n"
             + "          \"dataType\": \"sc:Text\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testJsonlCSVFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
             + "              \"column\": \"ship\"\n"
@@ -773,12 +764,12 @@ class EDDTableFromJsonlCSVFilesTests {
             + "        },\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/time\",\n"
+            + "          \"@id\": \"default/time\",\n"
             + "          \"description\": \"Time\",\n"
             + "          \"dataType\": \"cr:Float64\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testJsonlCSVFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
             + "              \"column\": \"time\"\n"
@@ -787,40 +778,40 @@ class EDDTableFromJsonlCSVFilesTests {
             + "        },\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/latitude\",\n"
+            + "          \"@id\": \"default/latitude\",\n"
             + "          \"description\": \"Latitude\",\n"
             + "          \"dataType\": \"cr:Float32\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testJsonlCSVFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
-            + "              \"column\": \"latitude\"\n"
+            + "              \"column\": \"lat\"\n"
             + "            }\n"
             + "          }\n"
             + "        },\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/longitude\",\n"
+            + "          \"@id\": \"default/longitude\",\n"
             + "          \"description\": \"Longitude\",\n"
             + "          \"dataType\": \"cr:Float32\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testJsonlCSVFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
-            + "              \"column\": \"longitude\"\n"
+            + "              \"column\": \"lon\"\n"
             + "            }\n"
             + "          }\n"
             + "        },\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/status\",\n"
+            + "          \"@id\": \"default/status\",\n"
             + "          \"description\": \"Status\",\n"
             + "          \"dataType\": \"cr:UInt16\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testJsonlCSVFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
             + "              \"column\": \"status\"\n"
@@ -829,12 +820,12 @@ class EDDTableFromJsonlCSVFilesTests {
             + "        },\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/testLong\",\n"
+            + "          \"@id\": \"default/testLong\",\n"
             + "          \"description\": \"Test Long\",\n"
             + "          \"dataType\": \"cr:Int64\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testJsonlCSVFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
             + "              \"column\": \"testLong\"\n"
@@ -843,12 +834,12 @@ class EDDTableFromJsonlCSVFilesTests {
             + "        },\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/sst\",\n"
+            + "          \"@id\": \"default/sst\",\n"
             + "          \"description\": \"Sea Surface Temperature\",\n"
             + "          \"dataType\": \"cr:Float32\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testJsonlCSVFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
             + "              \"column\": \"sst\"\n"

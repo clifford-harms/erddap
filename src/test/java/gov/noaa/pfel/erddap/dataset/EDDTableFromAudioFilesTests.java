@@ -9,7 +9,6 @@ import gov.noaa.pfel.erddap.GenerateDatasetsXml;
 import gov.noaa.pfel.erddap.util.EDMessages;
 import gov.noaa.pfel.erddap.util.EDStatic;
 import java.nio.file.Path;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -19,17 +18,9 @@ import testDataset.Initialization;
 
 class EDDTableFromAudioFilesTests {
 
-  static boolean initialCroissantSetting = false;
-
   @BeforeAll
   static void init() {
     Initialization.edStatic();
-    initialCroissantSetting = EDStatic.config.generateCroissantSchema;
-  }
-
-  @AfterEach
-  void cleanup() {
-    EDStatic.config.generateCroissantSchema = initialCroissantSetting;
   }
 
   /** testGenerateDatasetsXml */
@@ -402,10 +393,8 @@ class EDDTableFromAudioFilesTests {
   /**
    * @throws Throwable if trouble
    */
-  @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void testSchema(boolean generateCroissantSchema) throws Throwable {
-    EDStatic.config.generateCroissantSchema = generateCroissantSchema;
+  @org.junit.jupiter.api.Test
+  void testSchema() throws Throwable {
     int language = 0;
     String tName, results, tResults, expected;
 
@@ -474,39 +463,36 @@ class EDDTableFromAudioFilesTests {
             + "  \"distribution\": [\n"
             + "  {\n"
             + "    \"@type\": \"cr:FileObject\",\n"
-            + "    \"@id\": \"aco_acoustic.20141119_001500.wav\",\n"
-            + "    \"contentSize\": \"57600044 B\",\n"
-            + "    \"contentUrl\": \"http://localhost:8080/erddap/files/testTableWav/aco_acoustic.20141119_001500.wav\",\n"
-            + "    \"encodingFormat\": \"audio/wav\"\n"
-            + "  },\n"
-            + "  {\n"
-            + "    \"@type\": \"cr:FileObject\",\n"
-            + "    \"@id\": \"aco_acoustic.20141119_002000.wav\",\n"
-            + "    \"contentSize\": \"57600044 B\",\n"
-            + "    \"contentUrl\": \"http://localhost:8080/erddap/files/testTableWav/aco_acoustic.20141119_002000.wav\",\n"
-            + "    \"encodingFormat\": \"audio/wav\"\n"
+            + "    \"@id\": \"manifest\",\n"
+            + "    \"name\": \"manifest\",\n"
+            + "    \"description\": \"Manifest file containing the list of all data files.\",\n"
+            + "    \"contentUrl\": \"http://localhost:8080/erddap/files/testTableWav.manifest\",\n"
+            + "    \"encodingFormat\": \"text/csv\"\n"
             + "  },\n"
             + "  {\n"
             + "    \"@type\": \"cr:FileSet\",\n"
-            + "    \"@id\": \"testTableWavFiles\",\n"
-            + "    \"description\": \"Files that contain the data.\",\n"
-            + "    \"encodingFormat\": \"application/json\",\n"
-            + "    \"includes\": \"http://localhost:8080/erddap/files/testTableWav/*.*\"\n"
+            + "    \"@id\": \"files\",\n"
+            + "    \"name\": \"files\",\n"
+            + "    \"description\": \"The set of data files.\",\n"
+            + "    \"containedIn\": { \"@id\": \"manifest\" },\n"
+            + "    \"encodingFormat\": \"*/*\",\n"
+            + "    \"includes\": \"*\"\n"
             + "  }\n"
             + "  ],\n"
             + "  \"recordSet\": [\n"
             + "    {\n"
             + "      \"@type\": \"cr:RecordSet\",\n"
-            + "      \"@id\": \"dataRecordSet\",\n"
+            + "      \"@id\": \"default\",\n"
+            + "      \"name\": \"default\",\n"
             + "      \"field\": [\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/time\",\n"
+            + "          \"@id\": \"default/time\",\n"
             + "          \"description\": \"Time\",\n"
             + "          \"dataType\": \"cr:Float64\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testTableWavFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
             + "              \"column\": \"time\"\n"
@@ -515,12 +501,12 @@ class EDDTableFromAudioFilesTests {
             + "        },\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/elapsedTime\",\n"
+            + "          \"@id\": \"default/elapsedTime\",\n"
             + "          \"description\": \"Elapsed Time\",\n"
             + "          \"dataType\": \"cr:Float64\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testTableWavFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
             + "              \"column\": \"elapsedTime\"\n"
@@ -529,12 +515,12 @@ class EDDTableFromAudioFilesTests {
             + "        },\n"
             + "        {\n"
             + "          \"@type\": \"cr:Field\",\n"
-            + "          \"@id\": \"dataRecordSet/channel_1\",\n"
+            + "          \"@id\": \"default/channel_1\",\n"
             + "          \"description\": \"Channel 1\",\n"
             + "          \"dataType\": \"cr:Int16\",\n"
             + "          \"source\": {\n"
             + "            \"fileSet\": {\n"
-            + "              \"@id\": \"testTableWavFiles\"\n"
+            + "              \"@id\": \"files\"\n"
             + "            },\n"
             + "            \"extract\": {\n"
             + "              \"column\": \"channel_1\"\n"

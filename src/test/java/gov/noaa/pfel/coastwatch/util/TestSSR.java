@@ -178,7 +178,7 @@ public class TestSSR {
     // make the zip file
     File2.delete(zipDir + zipName);
     long time1 = System.currentTimeMillis();
-    SSR.zip(zipDir + zipName, new String[] {zipDir + fileName}, 10);
+    SSR.zip(zipDir + zipName, new String[] {zipDir + fileName}, 10, "");
     time1 = System.currentTimeMillis() - time1;
     File2.delete(zipDir + fileName);
     // unzip the zip file
@@ -515,7 +515,7 @@ public class TestSSR {
     results = "okay";
     try {
       SSR.touchUrl(
-          "https://nasanex.s3.us-west-2.amazonaws.com/NEX-DCP30/doi.txt",
+          "https://nasa-nex.s3.us-west-2.amazonaws.com/NEX-DCP30/doi.txt",
           5000,
           false); // handleS3ViaSDK=false
     } catch (Exception e) {
