@@ -77,13 +77,28 @@ public class KmlFiles extends ImageTypes {
    * not need to reference HttpServletRequest directly.
    */
   public boolean saveGridAsKml(
-          DapRequestInfo requestInfo, OutputStreamSource outputStreamSource) throws Throwable {
+          final DapRequestInfo requestInfo,
+          final OutputStreamSource outputStreamSource)
+          throws Throwable {
+
+    return saveGridAsKml(
+            requestInfo,
+            requestInfo.userDapQuery(),
+            outputStreamSource);
+  }
+
+
+  public boolean saveGridAsKml(
+          final DapRequestInfo requestInfo,
+          final String userDapQuery,
+          final OutputStreamSource outputStreamSource)
+          throws Throwable {
 
     return saveAsKml(
             requestInfo.request(),
             requestInfo.language(),
             requestInfo.loggedInAs(),
-            requestInfo.userDapQuery(),
+            userDapQuery,
             outputStreamSource,
             requestInfo.getEDDGrid());
   }
