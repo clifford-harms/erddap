@@ -73,8 +73,10 @@ public class KmlFiles extends ImageTypes {
   }
 
   /**
-   * Public bridge for internal callers that need grid KML output but should
-   * not need to reference HttpServletRequest directly.
+   * Generates grid KML using the request's original user DAP query.
+   *
+   * <p>This bridge allows internal callers to generate KML without directly
+   * referencing {@link HttpServletRequest}.
    */
   public boolean saveGridAsKml(
           final DapRequestInfo requestInfo,
@@ -87,7 +89,13 @@ public class KmlFiles extends ImageTypes {
             outputStreamSource);
   }
 
-
+  /**
+   * Generates grid KML using the supplied user DAP query.
+   *
+   * <p>This supports internal callers, such as KMZ generation, that need to
+   * generate separate KML slices from one request—for example, one slice per
+   * selected depth.
+   */
   public boolean saveGridAsKml(
           final DapRequestInfo requestInfo,
           final String userDapQuery,
