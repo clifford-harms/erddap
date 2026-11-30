@@ -72,6 +72,28 @@ public class KmlFiles extends ImageTypes {
         requestInfo.getEDDGrid());
   }
 
+  /**
+   * Generates grid KML using the supplied user DAP query.
+   *
+   * <p>This supports internal callers, such as KMZ generation, that need to
+   * generate separate KML slices from one request—for example, one slice per
+   * selected depth.
+   */
+  public boolean saveGridAsKml(
+          final DapRequestInfo requestInfo,
+          final String userDapQuery,
+          final OutputStreamSource outputStreamSource)
+          throws Throwable {
+
+    return saveAsKml(
+            requestInfo.request(),
+            requestInfo.language(),
+            requestInfo.loggedInAs(),
+            userDapQuery,
+            outputStreamSource,
+            requestInfo.getEDDGrid());
+  }
+
   @Override
   public String getHelpText(int language) {
     return EDStatic.messages.get(Message.FILE_HELP_TABLE_KML, language);
