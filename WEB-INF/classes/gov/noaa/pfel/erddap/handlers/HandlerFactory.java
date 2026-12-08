@@ -85,6 +85,12 @@ public class HandlerFactory {
 
   public static boolean skipDataset(
       String datasetID, String active, SaxParsingContext context, boolean isTopLevelDataset) {
+    // A nested dataset is loaded as part of its parent, so the top-level rules (datasetsRegex,
+    // flags, age of a loaded dataset with the same ID) must not apply to it.
+    if (!isTopLevelDataset) {
+      return "false".equals(active);
+    }
+
     boolean majorLoad = context.getMajorLoad();
     Set<String> orphanIDSet = context.getOrphanIDSet();
     Set<String> datasetIDSet = context.getDatasetIDSet();
@@ -105,14 +111,12 @@ public class HandlerFactory {
     }
 
     boolean skip = false;
-    if (isTopLevelDataset) {
-      boolean isDuplicate = !datasetIDSet.add(datasetID);
-      if (isDuplicate) {
-        skip = true;
-        duplicateDatasetIDs.add(datasetID);
-        if (reallyVerbose) {
-          String2.log("*** skipping datasetID=" + datasetID + " because it's a duplicate.");
-        }
+    boolean isDuplicate = !datasetIDSet.add(datasetID);
+    if (isDuplicate) {
+      skip = true;
+      duplicateDatasetIDs.add(datasetID);
+      if (reallyVerbose) {
+        String2.log("*** skipping datasetID=" + datasetID + " because it's a duplicate.");
       }
     }
 
