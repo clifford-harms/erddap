@@ -42,6 +42,7 @@ public class EDDGridSideBySideHandler extends BaseGridHandler {
         saxHandler.setState(state);
       } catch (Throwable t) {
         String2.log("Error creating child dataset " + childDatasetID + ": " + t.getMessage());
+        saxHandler.setState(new SkipDatasetHandler(saxHandler, this));
       }
     }
   }

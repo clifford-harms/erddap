@@ -7,6 +7,8 @@ import gov.noaa.pfel.erddap.dataset.EDD;
 import gov.noaa.pfel.erddap.util.EDStatic;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -20,6 +22,8 @@ import org.xml.sax.helpers.DefaultHandler;
 
 public class SaxHandler extends DefaultHandler {
   private State state;
+  // For each <dataset> that is currently open, the state that was active at its start tag.
+  private final Deque<State> datasetParents = new ArrayDeque<>();
   final SaxParsingContext context;
 
   public SaxHandler(SaxParsingContext context) {
@@ -30,9 +34,18 @@ public class SaxHandler extends DefaultHandler {
     this.state = state;
   }
 
+  // The failing state may be nested inside its dataset (e.g. a variable or attributes handler), so
+  // the state to return to is the one that contains the dataset, not the failing state's parent.
+  private SkipDatasetHandler skipOpenDataset() {
+    SkipDatasetHandler skip = new SkipDatasetHandler(this, datasetParents.peek());
+    setState(skip);
+    return skip;
+  }
+
   @Override
   public void startElement(String uri, String localName, String qName, Attributes attributes)
       throws SAXException {
+    State stateAtStart = this.state;
     try {
       this.state.startElement(uri, localName, qName, attributes);
     } catch (Throwable e) {
@@ -46,10 +59,14 @@ public class SaxHandler extends DefaultHandler {
           .append("\n");
       String2.log(e.getMessage());
       if (state instanceof StateWithParent) {
-        setState(SkipDatasetHandler.convertStateToSkip(this, (StateWithParent) state));
+        // The element that failed is already open, so the skip handler has to count it.
+        skipOpenDataset().startElement(uri, localName, qName, attributes);
       } else {
         state.popState();
       }
+    }
+    if (localName.equals("dataset")) {
+      datasetParents.push(stateAtStart);
     }
   }
 
@@ -68,7 +85,7 @@ public class SaxHandler extends DefaultHandler {
           .append("\n");
       String2.log(e.getMessage());
       if (state instanceof StateWithParent) {
-        setState(SkipDatasetHandler.convertStateToSkip(this, (StateWithParent) state));
+        skipOpenDataset();
       } else {
         state.popState();
       }
@@ -92,8 +109,11 @@ public class SaxHandler extends DefaultHandler {
       if (localName.equals("dataset") || !(state instanceof StateWithParent)) {
         this.state.popState();
       } else {
-        setState(SkipDatasetHandler.convertStateToSkip(this, (StateWithParent) state));
+        skipOpenDataset();
       }
+    }
+    if (localName.equals("dataset")) {
+      datasetParents.poll();
     }
   }
 
